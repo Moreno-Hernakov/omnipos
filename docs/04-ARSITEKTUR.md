@@ -84,6 +84,8 @@ public static MySqlConnection GetConnection()
 }
 ```
 
+Catatan versi: `MySql.Data` dipatok `8.4.0` di `.csproj`. Jangan naikkan ke 9.5.0 atau lebih baru tanpa mengecek ulang `App.config`, karena nilai `SslMode=None` dihapus di rilis itu ([bugs.mysql.com/119211](https://bugs.mysql.com/bug.php?id=119211)) dan memunculkan `Requested value 'None' was not found`. Connection string sekarang memakai `SslMode=Disabled` yang setara dan tetap valid di 8.x maupun 9.x.
+
 Aturan:
 
 - `GetConnection()` dipanggil **di setiap method repository** yang butuh database, dibungkus `using`.

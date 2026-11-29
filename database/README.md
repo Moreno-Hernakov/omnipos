@@ -84,10 +84,12 @@ Skrip seed memakai ID tetap dan `ON DUPLICATE KEY UPDATE`, jadi menjalankannya u
 Aplikasi membaca connection string dari `src/OmniPos/App.config`:
 
 ```text
-Server=127.0.0.1;Port=3306;Database=db_uas_pos;Uid=root;Pwd=;...
+Server=127.0.0.1;Port=3306;Database=db_uas_pos;Uid=root;Pwd=;CharSet=utf8mb4;SslMode=Disabled;AllowPublicKeyRetrieval=True;
 ```
 
 Pola ini sama dengan W11: satu tempat pengaturan, user `root`, password kosong, sesuai default XAMPP/Laragon. Tidak ada user MySQL khusus yang perlu dibuat, jadi hasil `setup.ps1` langsung bisa dipakai aplikasi.
+
+`SslMode` ditulis `Disabled`, bukan `None`. Nilai `None` dihapus dari Connector/NET 9.5.0 ([bugs.mysql.com/119211](https://bugs.mysql.com/bug.php?id=119211)), sehingga muncul `Requested value 'None' was not found` kalau paket ter-resolve ke versi lebih baru. `Disabled` setara dan valid di 8.x maupun 9.x.
 
 Kalau root di komputermu berpassword atau portnya bukan 3306, ubah `App.config` **secara lokal** dan jangan commit kredensial pribadi. Setelah mengubahnya, build ulang; `bin\Debug\OmniPos.exe.config` tidak berubah sendiri.
 
@@ -99,7 +101,7 @@ Catatan:
 
 - Skema hanya memakai DDL standar: `InnoDB`, `utf8mb4`, `ENUM`, foreign key, `ON DUPLICATE KEY UPDATE`. Tidak ada stored procedure, trigger, atau `DELIMITER`.
 - Acuan pengembangan: MariaDB 11.4.5. Laragon memakai MySQL 8.0.30; sintaks yang dipakai kompatibel.
-- MySQL 8 memakai `caching_sha2_password` sebagai default. `MySql.Data` 8.4 mendukungnya, dan connection string sudah memuat `AllowPublicKeyRetrieval=True` serta `SslMode=None`.
+- MySQL 8 memakai `caching_sha2_password` sebagai default. `MySql.Data` 8.4 mendukungnya, dan connection string sudah memuat `AllowPublicKeyRetrieval=True` serta `SslMode=Disabled`.
 - Peringatan `TINYINT(1)` display width di MySQL 8 tidak memengaruhi data.
 
 ## Akun demo
