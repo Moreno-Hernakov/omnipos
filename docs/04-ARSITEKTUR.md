@@ -72,7 +72,7 @@ Alur satu arah: **UI → Service → Repository → Database**. Jangan melompati
 Connection string **hanya** ada di `src/OmniPos/App.config`, dengan nama `OmniPosDb`:
 
 ```text
-Server=127.0.0.1;Port=3306;Database=db_uas_pos;Uid=omnipos_app;Pwd=omnipos_dev;...
+Server=127.0.0.1;Port=3306;Database=db_uas_pos;Uid=root;Pwd=;...
 ```
 
 `Repositories/KoneksiDB.cs` membungkus pembacaan config:
@@ -116,7 +116,7 @@ public List<Produk> AmbilSemua()
 }
 ```
 
-Setup database lokal dan akun `omnipos_app` ada di `../database/README.md`.
+Setup database lokal ada di `../database/README.md` (atau langsung `database\setup.ps1`). User MySQL yang dipakai adalah `root` sesuai default XAMPP/Laragon, jadi tidak ada akun aplikasi terpisah.
 
 ## 6. Penanganan Error
 

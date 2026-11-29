@@ -36,6 +36,7 @@ Jangan mulai menulis kode sebelum membaca spec dan task yang menjadi tanggung ja
 | Arsitektur, service/repository, koneksi database | `docs/04-ARSITEKTUR.md` |
 | Shell, menu, UserControl, tema | `docs/05-UI-SHELL.md` |
 | Skema database final | `database/schema_pos.sql` |
+| Setup database lokal (import schema + seed) | `database/setup.ps1`, panduan di `database/README.md` |
 | Riwayat keputusan lintas sesi | `ctx/uas.md` |
 | Pemasangan dan pemakaian GitHub MCP Server | `docs/09-GITHUB-MCP.md` |
 | Proposal yang sudah disetujui | `docs/proposal/PROPOSAL_POS.md` |

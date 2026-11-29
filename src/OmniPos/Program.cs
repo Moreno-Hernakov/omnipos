@@ -22,7 +22,11 @@ namespace OmniPos
             {
                 Debug.WriteLine("Cek koneksi gagal: " + detailKoneksi);
                 MessageBox.Show(
-                    "Tidak dapat terhubung ke database. Periksa server MySQL dan pengaturan App.config.",
+                    "Tidak dapat terhubung ke database.\r\n\r\n" +
+                    "1. Pastikan MySQL sudah menyala (XAMPP/Laragon: Start).\r\n" +
+                    "2. Import database: powershell -ExecutionPolicy Bypass -File database\\setup.ps1\r\n" +
+                    "3. Kalau MySQL memakai password atau port lain, sesuaikan src\\OmniPos\\App.config.\r\n\r\n" +
+                    "Detail: " + detailKoneksi,
                     "Koneksi Database",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);

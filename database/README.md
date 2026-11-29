@@ -4,7 +4,7 @@ Basis data MySQL/MariaDB untuk aplikasi OmniPOS. Pemilik: Moreno (225310693).
 
 ## Tidak ada database di dalam repo
 
-Repo hanya menyimpan skrip SQL. File data server (folder `data`, `ibdata1`, dan sejenisnya) tidak ikut Git; `bin/`, `obj/`, dan folder data MySQL juga di-ignore. Setiap anggota membuat database sendiri dari dua skrip di bawah, memakai server MySQL/MariaDB yang tersedia di komputernya.
+Repo hanya menyimpan skrip SQL dan `setup.ps1`. File data server (folder `data`, `ibdata1`, dan sejenisnya) tidak ikut Git; `bin/`, `obj/`, dan folder data MySQL juga di-ignore. Setiap anggota membuat database sendiri dari skrip di bawah, memakai server MySQL/MariaDB yang tersedia di komputernya.
 
 Artinya: clone repo tidak otomatis memberi database. Yang dibagikan adalah **skema + seed**, bukan data server.
 
@@ -12,8 +12,28 @@ Artinya: clone repo tidak otomatis memberi database. Yang dibagikan adalah **ske
 
 | Berkas | Isi |
 | :--- | :--- |
+| `setup.ps1` | Jalankan sekali setelah clone: import schema + seed. |
 | `schema_pos.sql` | DDL 16 tabel + konfigurasi awal + akun `admin`. |
 | `seed_demo.sql` | Data contoh retail, F&B, dan jasa untuk demonstrasi. Aman dijalankan ulang. |
+
+## Cara Tercepat (setelah clone)
+
+1. Nyalakan MySQL: XAMPP Control Panel → **Start** MySQL, atau Laragon → **Start All**.
+2. Dari root repo `UAS_POS/`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File database\setup.ps1
+```
+
+Kalau root memakai password atau port bukan 3306:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File database\setup.ps1 -Password root -Port 3307
+```
+
+Skrip mencari `mysql.exe` di XAMPP, lalu Laragon, lalu MariaDB portable. Kalau tidak ketemu, arahkan manual dengan `-Server "C:\path\mysql.exe"`. Setelah selesai, buka `src\OmniPos.sln`, build, lalu login `admin` / `admin123`.
+
+Koneksi aplikasi memakai user `root` tanpa password (default XAMPP/Laragon), sama seperti pola W11. Tidak ada user MySQL tambahan yang dibuat. Kalau root di komputermu berpassword, ubah `Pwd` di `src/OmniPos/App.config` **secara lokal** dan jangan di-commit.
 
 ## Pilihan server lokal
 
@@ -25,45 +45,24 @@ Artinya: clone repo tidak otomatis memberi database. Yang dibagikan adalah **ske
 
 Semua pilihan memakai MySQL/MariaDB, jadi skrip yang sama dipakai di mana saja.
 
-### XAMPP
+### Manual (tanpa skrip)
 
-1. Buka **XAMPP Control Panel**, klik **Start** pada MySQL.
-2. Dari root repo `UAS_POS/`, jalankan:
+Kalau tidak mau memakai `setup.ps1`, import dua berkas ini berurutan. Ganti `<mysql.exe>` dengan path dari tabel di atas.
 
 ```powershell
-cmd /c '"C:\xampp\mysql\bin\mysql.exe" -u root < database\schema_pos.sql'
-cmd /c '"C:\xampp\mysql\bin\mysql.exe" -u root < database\seed_demo.sql'
+cmd /c '"<mysql.exe>" -u root < database\schema_pos.sql'
+cmd /c '"<mysql.exe>" -u root < database\seed_demo.sql'
 ```
 
 `cmd /c` dipakai karena PowerShell tidak mendukung operator `<`. Kalau root memakai password, tambahkan `-p` setelah `-u root`.
 
-### Laragon
-
-1. Buka Laragon, klik **Start All**.
-2. Sesuaikan versi MySQL dengan folder di `C:\laragon\bin\mysql\`, lalu jalankan dari root repo:
-
-```powershell
-cmd /c '"C:\laragon\bin\mysql\mysql-8.0.30-winx64\bin\mysql.exe" -u root < database\schema_pos.sql'
-cmd /c '"C:\laragon\bin\mysql\mysql-8.0.30-winx64\bin\mysql.exe" -u root < database\seed_demo.sql'
-```
-
-### MariaDB portable (acuan)
-
-Nyalakan server (biarkan jendela terbuka):
+Untuk MariaDB portable, nyalakan server lebih dulu (biarkan jendela terbuka):
 
 ```powershell
 & "C:\Users\Reno\AppData\Local\omnipos-db\mariadb-11.4.5-winx64\bin\mariadbd.exe" `
   --basedir="C:\Users\Reno\AppData\Local\omnipos-db\mariadb-11.4.5-winx64" `
   --datadir="C:\Users\Reno\AppData\Local\omnipos-db\data" `
   --port=3306 --bind-address=127.0.0.1 --console
-```
-
-Lalu import:
-
-```powershell
-$mysql = "C:\Users\Reno\AppData\Local\omnipos-db\mariadb-11.4.5-winx64\bin\mysql.exe"
-cmd /c "`"$mysql`" -u root -proot < database\schema_pos.sql"
-cmd /c "`"$mysql`" -u root -proot < database\seed_demo.sql"
 ```
 
 ### phpMyAdmin
@@ -85,25 +84,16 @@ Skrip seed memakai ID tetap dan `ON DUPLICATE KEY UPDATE`, jadi menjalankannya u
 Aplikasi membaca connection string dari `src/OmniPos/App.config`:
 
 ```text
-Server=127.0.0.1;Port=3306;Database=db_uas_pos;Uid=omnipos_app;Pwd=omnipos_dev;...
+Server=127.0.0.1;Port=3306;Database=db_uas_pos;Uid=root;Pwd=;...
 ```
 
-Cara paling rapi: buat user yang sama di server lokal masing-masing, sehingga `App.config` tidak perlu diubah dan tidak menimbulkan konflik Git.
+Pola ini sama dengan W11: satu tempat pengaturan, user `root`, password kosong, sesuai default XAMPP/Laragon. Tidak ada user MySQL khusus yang perlu dibuat, jadi hasil `setup.ps1` langsung bisa dipakai aplikasi.
 
-```sql
-CREATE USER IF NOT EXISTS 'omnipos_app'@'localhost' IDENTIFIED BY 'omnipos_dev';
-CREATE USER IF NOT EXISTS 'omnipos_app'@'127.0.0.1' IDENTIFIED BY 'omnipos_dev';
-GRANT SELECT, INSERT, UPDATE, DELETE ON db_uas_pos.* TO 'omnipos_app'@'localhost';
-GRANT SELECT, INSERT, UPDATE, DELETE ON db_uas_pos.* TO 'omnipos_app'@'127.0.0.1';
-FLUSH PRIVILEGES;
-```
-
-Jalankan setelah schema di-import. Kalau port atau password server berbeda, ubah `App.config` **secara lokal** dan jangan commit kredensial pribadi.
+Kalau root di komputermu berpassword atau portnya bukan 3306, ubah `App.config` **secara lokal** dan jangan commit kredensial pribadi. Setelah mengubahnya, build ulang; `bin\Debug\OmniPos.exe.config` tidak berubah sendiri.
 
 Catatan:
 
 - Jika MySQL portable dan Laragon/XAMPP sama-sama memakai port 3306, jalankan salah satu saja.
-- Setelah mengubah `App.config`, build ulang atau sesuaikan `bin\Debug\OmniPos.exe.config`. File config di folder output tidak berubah sendiri.
 
 ## Kompatibilitas MySQL 8 dan MariaDB
 
