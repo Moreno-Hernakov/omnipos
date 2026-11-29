@@ -31,7 +31,8 @@ UAS_POS/
 │   ├── 08-MOCKUP-HALAMAN.md   # Mockup ASCII setiap layar (Windows Forms)
 │   └── proposal/              # Proposal resmi (.md & .docx)
 ├── database/                  # Skrip basis data MySQL
-│   ├── README.md              # Setup server & akun aplikasi
+│   ├── README.md              # Setup server & cara import
+│   ├── setup.ps1              # Import schema + seed sekali jalan
 │   ├── schema_pos.sql         # DDL 16 tabel
 │   └── seed_demo.sql          # Data contoh
 └── src/                       # Kode sumber C# Windows Forms (.sln & .csproj)
@@ -54,7 +55,7 @@ Konfigurasi MCP sudah ada di `.omp/mcp.json`; token diambil otomatis dari enviro
 1. Baca `AGENTS.md` sebelum mengubah kode.
 2. Ikuti urutan dokumen di `docs/01-README.md`.
 3. Cari task milikmu di `docs/02-TASKS.md`.
-4. Siapkan database lokal mengikuti `database/README.md`.
+4. Siapkan database lokal: nyalakan MySQL, lalu dari root repo jalankan `powershell -ExecutionPolicy Bypass -File database\setup.ps1` (detail di `database/README.md`).
 5. Setelah aplikasi jalan, login dengan akun demo `admin` / `admin123`. Daftar akun lain ada di `database/README.md` bagian **Akun demo**.
 
 Aturan penting:

@@ -70,6 +70,7 @@ $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Curren
 | `src/OmniPos/Repositories/PengaturanRepository.cs`, `Services/PengaturanService.cs` | Moreno | Bagas |
 | `src/OmniPos/Services/AuthService.cs` | Moreno | Bagas |
 | `database/schema_pos.sql` | Moreno | Bagas |
+| `database/setup.ps1`, `database/README.md` | Moreno | Bagas |
 | `docs/06-SPESIFIKASI.md` | Moreno | Semua owner modul |
 | `docs/04-ARSITEKTUR.md`, `docs/05-UI-SHELL.md` | Moreno | Semua owner modul |
 | `docs/02-TASKS.md` | Moreno | Owner task terkait |
