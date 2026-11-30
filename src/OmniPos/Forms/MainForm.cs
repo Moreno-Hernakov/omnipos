@@ -395,5 +395,10 @@ namespace OmniPos.Forms
         {
 
         }
+
+        private void labelLogoMark_Click(object sender, EventArgs e)
+        {
+
+        }
     }
 }

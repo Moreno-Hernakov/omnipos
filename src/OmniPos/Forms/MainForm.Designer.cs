@@ -57,7 +57,9 @@ namespace OmniPos.Forms
             this.labelPeran = new System.Windows.Forms.Label();
             this.buttonLogout = new System.Windows.Forms.Button();
             this.panelGarisHeader = new System.Windows.Forms.Panel();
+            this.flowLayoutPanel1 = new System.Windows.Forms.FlowLayoutPanel();
             this.panelSidebar.SuspendLayout();
+            this.panelMenu.SuspendLayout();
             this.panelFooter.SuspendLayout();
             this.panelLogo.SuspendLayout();
             this.panelLogoMark.SuspendLayout();
@@ -82,6 +84,7 @@ namespace OmniPos.Forms
             // 
             this.panelMenu.AutoScroll = true;
             this.panelMenu.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(17)))), ((int)(((byte)(24)))), ((int)(((byte)(39)))));
+            this.panelMenu.Controls.Add(this.flowLayoutPanel1);
             this.panelMenu.Dock = System.Windows.Forms.DockStyle.Fill;
             this.panelMenu.FlowDirection = System.Windows.Forms.FlowDirection.TopDown;
             this.panelMenu.Location = new System.Drawing.Point(0, 96);
@@ -153,6 +156,7 @@ namespace OmniPos.Forms
             this.labelLogoMark.TabIndex = 0;
             this.labelLogoMark.Text = "O";
             this.labelLogoMark.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.labelLogoMark.Click += new System.EventHandler(this.labelLogoMark_Click);
             // 
             // labelLogo
             // 
@@ -308,6 +312,13 @@ namespace OmniPos.Forms
             this.panelGarisHeader.Size = new System.Drawing.Size(1032, 1);
             this.panelGarisHeader.TabIndex = 6;
             // 
+            // flowLayoutPanel1
+            // 
+            this.flowLayoutPanel1.Location = new System.Drawing.Point(15, 11);
+            this.flowLayoutPanel1.Name = "flowLayoutPanel1";
+            this.flowLayoutPanel1.Size = new System.Drawing.Size(200, 100);
+            this.flowLayoutPanel1.TabIndex = 0;
+            // 
             // MainForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 15F);
@@ -323,6 +334,7 @@ namespace OmniPos.Forms
             this.Text = "OmniPOS";
             this.Load += new System.EventHandler(this.MainForm_Load);
             this.panelSidebar.ResumeLayout(false);
+            this.panelMenu.ResumeLayout(false);
             this.panelFooter.ResumeLayout(false);
             this.panelLogo.ResumeLayout(false);
             this.panelLogoMark.ResumeLayout(false);
@@ -332,5 +344,7 @@ namespace OmniPos.Forms
             this.ResumeLayout(false);
 
         }
+
+        private System.Windows.Forms.FlowLayoutPanel flowLayoutPanel1;
     }
 }
