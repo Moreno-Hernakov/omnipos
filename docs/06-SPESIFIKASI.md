@@ -197,6 +197,8 @@ Ketentuan umum:
 - Total pada laporan harus sama dengan data yang ditampilkan.
 - Transaksi tanpa pelanggan menampilkan `-` atau "Umum" pada kolom pelanggan.
 
+Tata letak halaman tiap jenis laporan ada di `08-MOCKUP-HALAMAN.md` §11.2. Satu jenis laporan = satu berkas PDF; jumlah halaman mengikuti baris data.
+
 ### 7.2 Dashboard Produk Terlaris
 
 Dashboard menampilkan sepuluh produk terlaris berdasarkan jumlah terjual dan omzet. Tampilannya berupa tabel dan grafik batang.
