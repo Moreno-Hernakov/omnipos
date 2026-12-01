@@ -8,9 +8,11 @@
 
     Skrip mencari mysql.exe secara otomatis pada urutan:
       1. parameter -Server
-      2. XAMPP   : C:\xampp\mysql\bin\mysql.exe
-      3. Laragon : C:\laragon\bin\mysql\*\bin\mysql.exe
-      4. Portable: %LOCALAPPDATA%\omnipos-db\mariadb-*\bin\mysql.exe
+      2. klien dari instalasi server yang sedang menyala (mysqld/mariadbd),
+         jadi Laragon tidak tertukar dengan XAMPP yang masih terpasang
+      3. XAMPP   : C:\xampp\mysql\bin\mysql.exe
+      4. Laragon : C:\laragon\bin\mysql\*\bin\mysql.exe
+      5. Portable: %LOCALAPPDATA%\omnipos-db\mariadb-*\bin\mysql.exe
 
     Aplikasi terhubung sebagai user root (lihat src/OmniPos/App.config),
     jadi tidak ada user MySQL tambahan yang perlu dibuat.
@@ -34,10 +36,38 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+function Find-MysqlServer {
+    # Klien diambil dari folder yang sama dengan server yang menyala, supaya
+    # Laragon tidak tertukar dengan XAMPP yang mungkin masih terpasang.
+    $proses = Get-Process -Name mysqld, mariadbd -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+
+    if ($null -eq $proses) { return "" }
+
+    try {
+        $jalurServer = $proses.Path
+    }
+    catch {
+        # Proses milik user lain (mis. service) tidak bisa dibaca tanpa admin.
+        return ""
+    }
+
+    if (-not $jalurServer) { return "" }
+
+    $klien = Join-Path (Split-Path -Parent $jalurServer) "mysql.exe"
+    if (Test-Path $klien) { return (Resolve-Path $klien).Path }
+
+    return ""
+}
+
 function Find-MysqlClient {
     $kandidat = New-Object System.Collections.Generic.List[string]
 
     if ($Server) { $kandidat.Add($Server) }
+
+    $klienServer = Find-MysqlServer
+    if ($klienServer) { $kandidat.Add($klienServer) }
+
     $kandidat.Add("C:\xampp\mysql\bin\mysql.exe")
 
     $pola = @(
