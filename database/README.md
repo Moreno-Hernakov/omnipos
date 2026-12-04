@@ -15,21 +15,23 @@ Artinya: clone repo tidak otomatis memberi database. Yang dibagikan adalah **ske
 | `setup.ps1` | Jalankan sekali setelah clone: import schema + seed. |
 | `schema_pos.sql` | DDL 16 tabel + konfigurasi awal + akun `admin`. |
 | `seed_demo.sql` | Data contoh retail, F&B, dan jasa untuk demonstrasi. Aman dijalankan ulang. |
-| `seed_valen_laporan.sql` | Fixture tambahan untuk pengujian laporan Valen pada DB v1; bukan seed standar atau migration. |
+| `seed_laporan.sql` | Fixture tambahan untuk pengujian laporan pada DB v1; bukan seed standar atau migration. |
 
-## Fixture Laporan Valen (DB v1)
+## Seeder Laporan (DB v1)
 
 Jalankan fixture ini **setelah** `schema_pos.sql` dan `seed_demo.sql` berhasil diimpor. Targetnya adalah database aktif v1 `db_uas_pos`; jangan menjalankannya pada `db_uas_pos_v2` atau memakai fixture ini sebagai migration.
 
 Dari root repo `UAS_POS/`, ganti `<mysql.exe>` dengan klien dari server yang sedang dipakai:
 
 ```powershell
-cmd /c '"<mysql.exe>" -h 127.0.0.1 -P 3306 -u root db_uas_pos < database\seed_valen_laporan.sql'
+cmd /c '"<mysql.exe>" -h 127.0.0.1 -P 3306 -u root db_uas_pos < database\seed_laporan.sql'
 ```
 
 Jika root memakai password, ikuti pola koneksi lokal yang dipakai saat setup (misalnya tambahkan `-p` atau set `MYSQL_PWD` tanpa menyimpan kredensial ke Git). Fixture ini mengisi contoh `paid`, `hold`, dan `void`, tiga metode bayar, beberapa tanggal dan cabang, pelanggan/walk-in, variasi diskon dan snapshot HPP, tiga shift, ranking produk, serta keenam sumber mutasi stok yang tersedia di v1.
 
-Baris `stock_movements` dari fixture diberi keterangan `VALEN report fixture only; does not change master stock` dan hanya untuk menguji query/grid laporan. Baris tersebut **tidak** mengubah `products.stok` atau `branch_materials.stok`, sehingga tidak boleh dianggap sebagai saldo inventaris aktif atau riwayat transaksi nyata. Skrip bersifat additive dan idempotent: nomor nota/dokumen berprefix `VALEN-RPT-` dipakai sebagai kunci fixture dan menjalankannya ulang tidak boleh menggandakan data.
+Baris `stock_movements` dari fixture diberi keterangan `REPORT-SEED fixture only; does not change master stock` dan hanya untuk menguji query/grid laporan. Baris tersebut **tidak** mengubah `products.stok` atau `branch_materials.stok`, sehingga tidak boleh dianggap sebagai saldo inventaris aktif atau riwayat transaksi nyata. Skrip bersifat additive dan idempotent: prefix `VALEN-RPT-` pada ID nota/dokumen dipertahankan sebagai kunci kompatibilitas rerun, bukan nama tampilan seeder.
+
+Baris yang sudah diimpor lewat skrip lama tetap memakai keterangan lama; rename ini tidak menulis ulang data existing.
 
 ## Cara Tercepat (setelah clone)
 

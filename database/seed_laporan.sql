@@ -1,14 +1,14 @@
 -- ========================================================
--- FIXTURE LAPORAN VALENCIA: OMNIPOS DB V1
+-- SEEDER LAPORAN: OMNIPOS DB V1
 --
 -- Target      : db_uas_pos (database aktif aplikasi)
 -- Jalankan    : setelah schema_pos.sql dan seed_demo.sql
 -- Sifat       : additive, idempotent, bukan migration atau reset data
 --
--- Semua invoice/document memakai prefix VALEN-RPT-. Baris mutasi stok
--- di bawah adalah fixture sintetis untuk menguji laporan; fixture tersebut
--- tidak mengubah products.stok atau branch_materials.stok dan tidak boleh
--- dianggap sebagai saldo inventaris aktif.
+-- Semua invoice/document memakai prefix VALEN-RPT- sebagai kunci stabil
+-- kompatibilitas rerun. Baris mutasi stok baru memakai marker REPORT-SEED;
+-- fixture sintetis ini hanya untuk laporan dan tidak mengubah products.stok
+-- atau branch_materials.stok, serta bukan saldo inventaris aktif.
 --
 -- Cakupan fixture:
 --   * paid, hold, dan void; cash, qris, dan transfer
@@ -143,12 +143,12 @@ INSERT INTO `stock_movements`
 (`branch_id`, `tipe_item`, `item_id`, `arah`, `qty`, `stok_sebelum`, `stok_sesudah`, `sumber`, `ref_id`, `nomor_dokumen`, `keterangan`, `user_id`, `waktu`)
 SELECT f.`branch_id`, f.`tipe_item`, f.`item_id`, f.`arah`, f.`qty`, f.`stok_sebelum`, f.`stok_sesudah`, f.`sumber`, f.`ref_id`, f.`nomor_dokumen`, f.`keterangan`, f.`user_id`, f.`waktu`
 FROM (
-    SELECT 1 AS `branch_id`, 'product' AS `tipe_item`, 1 AS `item_id`, 'out' AS `arah`, 2.00 AS `qty`, 120.00 AS `stok_sebelum`, 118.00 AS `stok_sesudah`, 'sale' AS `sumber`, NULL AS `ref_id`, 'VALEN-RPT-MOV-SALE-P01' AS `nomor_dokumen`, 'VALEN report fixture only; does not change master stock' AS `keterangan`, 3 AS `user_id`, '2026-11-20 09:00:00' AS `waktu`
-    UNION ALL SELECT 1, 'product', 2, 'in', 10.00, 80.00, 90.00, 'restock', NULL, 'VALEN-RPT-MOV-RESTOCK-P02', 'VALEN report fixture only; does not change master stock', 1, '2026-11-20 08:30:00'
-    UNION ALL SELECT 1, 'material', 1, 'in', 500.00, 5000.00, 5500.00, 'opname', NULL, 'VALEN-RPT-MOV-OPNAME-M01', 'VALEN report fixture only; does not change master stock', 1, '2026-11-20 08:45:00'
-    UNION ALL SELECT 2, 'material', 2, 'in', 250.00, 6000.00, 6250.00, 'transfer_in', NULL, 'VALEN-RPT-MOV-TRANSFER-IN-M02', 'VALEN report fixture only; does not change master stock', 4, '2026-11-21 09:15:00'
-    UNION ALL SELECT 2, 'product', 10, 'out', 5.00, 60.00, 55.00, 'transfer_out', NULL, 'VALEN-RPT-MOV-TRANSFER-OUT-P10', 'VALEN report fixture only; does not change master stock', 1, '2026-11-21 09:00:00'
-    UNION ALL SELECT 1, 'product', 4, 'in', 2.00, 30.00, 32.00, 'void', NULL, 'VALEN-RPT-MOV-VOID-P04', 'VALEN report fixture only; does not change master stock', 1, '2026-11-22 13:30:00'
+    SELECT 1 AS `branch_id`, 'product' AS `tipe_item`, 1 AS `item_id`, 'out' AS `arah`, 2.00 AS `qty`, 120.00 AS `stok_sebelum`, 118.00 AS `stok_sesudah`, 'sale' AS `sumber`, NULL AS `ref_id`, 'VALEN-RPT-MOV-SALE-P01' AS `nomor_dokumen`, 'REPORT-SEED fixture only; does not change master stock' AS `keterangan`, 3 AS `user_id`, '2026-11-20 09:00:00' AS `waktu`
+    UNION ALL SELECT 1, 'product', 2, 'in', 10.00, 80.00, 90.00, 'restock', NULL, 'VALEN-RPT-MOV-RESTOCK-P02', 'REPORT-SEED fixture only; does not change master stock', 1, '2026-11-20 08:30:00'
+    UNION ALL SELECT 1, 'material', 1, 'in', 500.00, 5000.00, 5500.00, 'opname', NULL, 'VALEN-RPT-MOV-OPNAME-M01', 'REPORT-SEED fixture only; does not change master stock', 1, '2026-11-20 08:45:00'
+    UNION ALL SELECT 2, 'material', 2, 'in', 250.00, 6000.00, 6250.00, 'transfer_in', NULL, 'VALEN-RPT-MOV-TRANSFER-IN-M02', 'REPORT-SEED fixture only; does not change master stock', 4, '2026-11-21 09:15:00'
+    UNION ALL SELECT 2, 'product', 10, 'out', 5.00, 60.00, 55.00, 'transfer_out', NULL, 'VALEN-RPT-MOV-TRANSFER-OUT-P10', 'REPORT-SEED fixture only; does not change master stock', 1, '2026-11-21 09:00:00'
+    UNION ALL SELECT 1, 'product', 4, 'in', 2.00, 30.00, 32.00, 'void', NULL, 'VALEN-RPT-MOV-VOID-P04', 'REPORT-SEED fixture only; does not change master stock', 1, '2026-11-22 13:30:00'
 ) AS f
 WHERE NOT EXISTS (
     SELECT 1 FROM `stock_movements` AS m WHERE m.`nomor_dokumen` = f.`nomor_dokumen`

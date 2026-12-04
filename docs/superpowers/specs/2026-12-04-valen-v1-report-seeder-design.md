@@ -1,11 +1,11 @@
-# Valen v1 Report Seeder Design
+# Report Seeder v1 Design
 
 **Date:** 2026-12-04  
 **Status:** Approved
 
 ## Goal
 
-Provide Valencia with repeatable report-test data in the active v1 database (`db_uas_pos`) without changing the v1 schema, resetting existing business data, or using any v2-only fields.
+Provide repeatable report-test data in the active v1 database (`db_uas_pos`) without changing the v1 schema, resetting existing business data, or using any v2-only fields.
 
 ## Current context
 
@@ -17,7 +17,7 @@ Provide Valencia with repeatable report-test data in the active v1 database (`db
 
 ## Proposed change
 
-Add `database/seed_valen_laporan.sql`, a v1-only, additive fixture script, and document its prerequisites/use in `database/README.md`.
+Add `database/seed_laporan.sql`, a v1-only, additive fixture script, and document its prerequisites/use in `database/README.md`.
 
 The script will create stable, clearly named report fixture records using only v1 tables and columns. It will cover:
 
