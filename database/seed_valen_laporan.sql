@@ -12,7 +12,7 @@
 --
 -- Cakupan fixture:
 --   * paid, hold, dan void; cash, qris, dan transfer
---   * tanggal lintas periode, dua cabang, pelanggan dan walk-in
+--   * tanggal 2026-11-01 s.d. 2026-11-26, dua cabang, pelanggan dan walk-in
 --   * ranking 11 produk, kuantitas seri, diskon nol/sebagian/penuh
 --   * snapshot HPP berbeda pada detail, termasuk tiga baris sen
 --   * shift closed/open dan mutasi stok seluruh sumber v1
@@ -50,7 +50,9 @@ WHERE NOT EXISTS (
 -- Transaction header fixture
 -- --------------------------------------------------------
 -- Shift references are resolved by their stable natural key. Hold deliberately
--- has NULL shift_id because it has not received money yet.
+-- has NULL shift_id because it has not received money yet. The 2026-11-01 case
+-- anchors the low end of the report period and also has NULL shift_id, so it
+-- cannot leak into any shift aggregation or open/close total.
 INSERT INTO `transactions`
 (`nomor_nota`, `branch_id`, `user_id`, `customer_id`, `shift_id`, `waktu`, `subtotal`, `diskon`, `pajak`, `total_akhir`, `uang_bayar`, `kembalian`, `tipe_bayar`, `status`, `label_meja_pelanggan`)
 SELECT f.`nomor_nota`, f.`branch_id`, f.`user_id`, f.`customer_id`,
@@ -67,7 +69,8 @@ SELECT f.`nomor_nota`, f.`branch_id`, f.`user_id`, f.`customer_id`,
        ELSE NULL END,
        f.`waktu`, f.`subtotal`, f.`diskon`, f.`pajak`, f.`total_akhir`, f.`uang_bayar`, f.`kembalian`, f.`tipe_bayar`, f.`status`, f.`label_meja_pelanggan`
 FROM (
-    SELECT 'VALEN-RPT-20261120-001' AS `nomor_nota`, 1 AS `branch_id`, 3 AS `user_id`, NULL AS `customer_id`, 'shift1' AS `shift_kind`, '2026-11-20 09:00:00' AS `waktu`, 8000.00 AS `subtotal`, 0.00 AS `diskon`, 800.00 AS `pajak`, 8800.00 AS `total_akhir`, 10000.00 AS `uang_bayar`, 1200.00 AS `kembalian`, 'cash' AS `tipe_bayar`, 'paid' AS `status`, NULL AS `label_meja_pelanggan`
+    SELECT 'VALEN-RPT-20261101-001' AS `nomor_nota`, 1 AS `branch_id`, 3 AS `user_id`, NULL AS `customer_id`, NULL AS `shift_kind`, '2026-11-01 08:15:00' AS `waktu`, 12000.00 AS `subtotal`, 0.00 AS `diskon`, 1200.00 AS `pajak`, 13200.00 AS `total_akhir`, 15000.00 AS `uang_bayar`, 1800.00 AS `kembalian`, 'cash' AS `tipe_bayar`, 'paid' AS `status`, NULL AS `label_meja_pelanggan`
+    UNION ALL SELECT 'VALEN-RPT-20261120-001', 1, 3, NULL, 'shift1', '2026-11-20 09:00:00', 8000.00, 0.00, 800.00, 8800.00, 10000.00, 1200.00, 'cash', 'paid', NULL
     UNION ALL SELECT 'VALEN-RPT-20261120-002', 1, 3, 1, 'shift1', '2026-11-20 09:30:00', 5000.00, 0.00, 500.00, 5500.00, 5500.00, 0.00, 'qris', 'paid', NULL
     UNION ALL SELECT 'VALEN-RPT-20261120-003', 1, 3, 2, 'shift1', '2026-11-20 10:00:00', 12000.00, 1000.00, 1100.00, 12100.00, 12100.00, 0.00, 'transfer', 'paid', NULL
     UNION ALL SELECT 'VALEN-RPT-20261120-004', 1, 3, NULL, 'shift1', '2026-11-20 10:30:00', 15000.00, 0.00, 1500.00, 16500.00, 20000.00, 3500.00, 'cash', 'paid', NULL
@@ -98,7 +101,8 @@ INSERT INTO `transaction_details`
 (`transaction_id`, `product_id`, `qty`, `harga_satuan`, `hpp_satuan`, `subtotal`)
 SELECT t.`id`, f.`product_id`, f.`qty`, f.`harga_satuan`, f.`hpp_satuan`, f.`subtotal`
 FROM (
-    SELECT 'VALEN-RPT-20261120-001' AS `nomor_nota`, 1 AS `product_id`, 2.00 AS `qty`, 4000.00 AS `harga_satuan`, 2200.00 AS `hpp_satuan`, 8000.00 AS `subtotal`
+    SELECT 'VALEN-RPT-20261101-001' AS `nomor_nota`, 1 AS `product_id`, 3.00 AS `qty`, 4000.00 AS `harga_satuan`, 2200.00 AS `hpp_satuan`, 12000.00 AS `subtotal`
+    UNION ALL SELECT 'VALEN-RPT-20261120-001', 1, 2.00, 4000.00, 2200.00, 8000.00
     UNION ALL SELECT 'VALEN-RPT-20261120-002', 2, 1.00, 5000.00, 3000.00, 5000.00
     UNION ALL SELECT 'VALEN-RPT-20261120-003', 3, 1.00, 12000.00, 7500.00, 12000.00
     UNION ALL SELECT 'VALEN-RPT-20261120-004', 4, 1.00, 15000.00, 9500.00, 15000.00
