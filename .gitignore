@@ -23,7 +23,12 @@ TestResults/
 # Python helper cache
 __pycache__/
 *.pyc
+
+# Agent tooling & scratch lokal (jangan di-commit)
 .superpowers/
+docs/superpowers/
+.omp/*
+!.omp/mcp.json
 
 # GitHub MCP Server (binary besar, diunduh lewat tools/github-mcp/install.ps1)
 tools/github-mcp/github-mcp-server.exe
