@@ -8,7 +8,7 @@
 
 **Tech Stack:** MySQL 8 / MariaDB SQL; PowerShell 5.1 and bundled MariaDB 11.4.5 client/server for isolated verification; Markdown.
 
-**Spec:** `docs/superpowers/specs/2026-12-04-valen-v1-report-seeder-design.md`
+**Spec:** `docs/superpowers/specs/2026-12-04-report-seeder-v1-design.md`
 
 ## Global Constraints
 
@@ -79,7 +79,7 @@
 
 **Files:**
 - Modify: `ctx/uas.md` (outside repo, as required by workspace instructions)
-- Commit only: `database/seed_laporan.sql`, `database/README.md`, `docs/superpowers/specs/2026-12-04-valen-v1-report-seeder-design.md`, and this implementation plan if committed by the chosen workflow.
+- Commit only: `database/seed_laporan.sql`, `database/README.md`, `docs/superpowers/specs/2026-12-04-report-seeder-v1-design.md`, and this implementation plan if committed by the chosen workflow.
 
 - [ ] **Step 1: Record completed fixture, its v1 boundary, files, and verification outcome in `ctx/uas.md`.** Preserve earlier history.
-- [ ] **Step 2: Draft a selective commit and inspect the selection.** Exclude the restored audit-v2 WIP (`docs/01-README.md`–`docs/08-MOCKUP-HALAMAN.md`, `src/OmniPos/*`, `audit-plan-dan-ui.md`, `database/v2/*`). Commit only intended Valen feature/docs files.
+- [ ] **Step 2: Draft a selective commit and inspect the selection.** Exclude the restored audit-v2 WIP (`docs/01-README.md`–`docs/08-MOCKUP-HALAMAN.md`, `src/OmniPos/*`, `audit-plan-dan-ui.md`, `database/v2/*`). Commit only intended report-seeder feature/docs files.

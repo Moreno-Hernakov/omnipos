@@ -11,7 +11,7 @@ Provide repeatable report-test data in the active v1 database (`db_uas_pos`) wit
 
 - The application connection remains pointed at `db_uas_pos`.
 - `database/seed_demo.sql` initializes demo masters but does not provide a representative set of sales, shifts, or varied stock movements for report acceptance testing.
-- Valencia owns T-30 (report data/service), T-31 (PDF templates), and T-32 (report page/integration); T-33 covers the top-products dashboard.
+- Report tasks T-30 (report data/service), T-31 (PDF templates), T-32 (report page/integration), and T-33 (top-products dashboard) consume this fixture.
 - The report contract is defined by `docs/06-SPESIFIKASI.md` §5.6 and §9.2. The v1 schema is `database/schema_pos.sql`.
 - Existing uncommitted DB-v2 audit work has been saved in a named stash. Seeder work is isolated on a branch based on `audit-db-v2`.
 
