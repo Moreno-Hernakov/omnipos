@@ -70,11 +70,47 @@
     <Compile Include="Controls\UcSegeraHadir.Designer.cs">
       <DependentUpon>UcSegeraHadir.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\UcKategori.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcKategori.Designer.cs">
+      <DependentUpon>UcKategori.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcMasterProduk.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcMasterProduk.Designer.cs">
+      <DependentUpon>UcMasterProduk.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcBahanBaku.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcBahanBaku.Designer.cs">
+      <DependentUpon>UcBahanBaku.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcResepBOM.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcResepBOM.Designer.cs">
+      <DependentUpon>UcResepBOM.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Branch.cs" />
+    <Compile Include="Models\Kategori.cs" />
+    <Compile Include="Models\Produk.cs" />
+    <Compile Include="Models\BahanBaku.cs" />
+    <Compile Include="Models\ResepItem.cs" />
     <Compile Include="Models\User.cs" />
     <Compile Include="Models\PengaturanAplikasi.cs" />
     <Compile Include="Repositories\KoneksiDB.cs" />
+    <Compile Include="Repositories\KategoriRepository.cs" />
+    <Compile Include="Repositories\ProdukRepository.cs" />
+    <Compile Include="Repositories\BahanBakuRepository.cs" />
+    <Compile Include="Repositories\ResepRepository.cs" />
     <Compile Include="Repositories\UserRepository.cs" />
     <Compile Include="Repositories\PengaturanRepository.cs" />
+    <Compile Include="Services\HasilOperasi.cs" />
+    <Compile Include="Services\MasterProdukService.cs" />
+    <Compile Include="Services\RecipeService.cs" />
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\SistemService.cs" />
     <Compile Include="Services\PengaturanService.cs" />
@@ -97,6 +133,11 @@
     <PackageReference Include="FastReport.OpenSource.Export.PdfSimple">
       <Version>2026.2.8</Version>
     </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Controls\UcBahanBaku.resx">
+      <DependentUpon>UcBahanBaku.cs</DependentUpon>
+    </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
