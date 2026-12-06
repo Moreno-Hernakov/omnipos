@@ -64,12 +64,12 @@ Catatan:
 | ID | Task | Owner | Depends on | Status | Catatan |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | T-10 | Login pengguna dan validasi hak akses | Moreno | T-03 | ✅ | `LoginForm` + `AuthService` + `UserRepository` SHA-256; lulus uji login benar, password salah, input kosong, akun nonaktif. Login sudah terhubung ke `MainForm` dan kembali ke form login setelah Keluar |
-| T-11 | Penyiapan awal toko (onboarding) | Bagas | T-03 | ⬜ | `OnboardingWizardForm` + `app_config`; empat halaman, field, validasi, urutan tulis, dan gate login mengikuti `07-ALUR-PENGGUNA.md` §1–2; set `is_onboarded=1` paling akhir. Bagas penuh: form, service, dan hook sebelum `MainForm` dengan koordinasi Moreno untuk `Program.cs` |
+| T-11 | Penyiapan awal toko (onboarding) | Bagas | T-03 | ✅ | `OnboardingWizardForm` empat halaman + `OnboardingService`/`OnboardingRepository`; gate `is_onboarded` di `Program.cs` lewat `PengaturanService`; hanya `super_admin`, Batal/tutup tidak menulis. Build 0 error; uji service: validasi per halaman, urutan `app_config` → `branches` → `users` → `is_onboarded=1` dalam satu transaksi, rollback, dan login dengan kredensial baru |
 | T-12 | Menu utama dan navigasi sesuai peran | Moreno | T-03 | ✅ | Dialihkan dari Bagas ke Moreno. `MainForm` shell: sidebar, header, `panelKonten`, role + feature flag dari `app_config`, tombol Keluar. Uji login 3 peran dan logout lulus; halaman modul memakai `UcSegeraHadir` sampai owner menyerahkan `UserControl` |
 | T-13 | Pengelolaan produk dan kategori | Rangga | T-03 | ⬜ | `UcMasterProduk` + `UcKategori`; CRUD sederhana, validasi kode item. Menu: Produk & Kategori |
 | T-14 | Pengelolaan bahan baku, resep, dan HPP | Rangga | T-13 | ⬜ | `UcBahanBaku` + `UcResepBOM` + `RecipeService`; HPP = takaran × harga bahan. Menu: Bahan Baku dan Resep & HPP |
 | T-15 | Pengelolaan pelanggan/member | Gregorius Priyagung | T-03 | ⬜ | `UcPelanggan` + `PelangganService`/`PelangganRepository` CRUD. Pelanggan opsional di kasir; transaksi walk-in tetap jalan. Menu: Pelanggan |
-| T-18 | Pengelolaan profil toko, cabang, dan pengguna | Bagas | T-12 | ⬜ | `UcPengaturanToko` + `UcPengaturanPengguna` + service/repository terkait; hanya Super Admin. Menu: Profil Toko dan Cabang & Pengguna |
+| T-18 | Pengelolaan profil toko, cabang, dan pengguna | Bagas | T-12 | ✅ | `UcPengaturanToko` + `UcPengaturanPengguna` + `PengaturanService`/`CabangService`/`PenggunaService`; menu hanya Super Admin dan simpan profil/cabang/pengguna dijaga di service. Build 0 error; uji profil toko (validasi, F&B mematikan resep), cabang (guard multi-cabang, pusat tidak berubah), pengguna (username unik, password kosong saat edit, nonaktif, guard akun sendiri dan Super Admin aktif terakhir) |
 
 ## Fase 2 — Operasional Kasir, Stok, dan Shift
 

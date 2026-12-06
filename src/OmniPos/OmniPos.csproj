@@ -70,14 +70,35 @@
     <Compile Include="Controls\UcSegeraHadir.Designer.cs">
       <DependentUpon>UcSegeraHadir.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\UcPengaturanToko.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcPengaturanToko.Designer.cs">
+      <DependentUpon>UcPengaturanToko.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcPengaturanPengguna.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcPengaturanPengguna.Designer.cs">
+      <DependentUpon>UcPengaturanPengguna.cs</DependentUpon>
+    </Compile>
     <Compile Include="Models\User.cs" />
     <Compile Include="Models\PengaturanAplikasi.cs" />
+    <Compile Include="Models\DataOnboarding.cs" />
+    <Compile Include="Models\PengaturanToko.cs" />
+    <Compile Include="Models\Cabang.cs" />
     <Compile Include="Repositories\KoneksiDB.cs" />
     <Compile Include="Repositories\UserRepository.cs" />
     <Compile Include="Repositories\PengaturanRepository.cs" />
+    <Compile Include="Repositories\OnboardingRepository.cs" />
+    <Compile Include="Repositories\CabangRepository.cs" />
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\SistemService.cs" />
     <Compile Include="Services\PengaturanService.cs" />
+    <Compile Include="Services\ValidasiData.cs" />
+    <Compile Include="Services\OnboardingService.cs" />
+    <Compile Include="Services\CabangService.cs" />
+    <Compile Include="Services\PenggunaService.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
