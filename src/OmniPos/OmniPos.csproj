@@ -70,14 +70,39 @@
     <Compile Include="Controls\UcSegeraHadir.Designer.cs">
       <DependentUpon>UcSegeraHadir.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\UcLaporan.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcLaporan.Designer.cs">
+      <DependentUpon>UcLaporan.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcDashboard.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcDashboard.Designer.cs">
+      <DependentUpon>UcDashboard.cs</DependentUpon>
+    </Compile>
     <Compile Include="Models\User.cs" />
     <Compile Include="Models\PengaturanAplikasi.cs" />
+    <Compile Include="Models\LaporanFilter.cs" />
+    <Compile Include="Models\LaporanHasil.cs" />
+    <Compile Include="Models\Cabang.cs" />
+    <Compile Include="Models\ProdukTerlaris.cs" />
+    <Compile Include="Models\TokoInfo.cs" />
     <Compile Include="Repositories\KoneksiDB.cs" />
     <Compile Include="Repositories\UserRepository.cs" />
     <Compile Include="Repositories\PengaturanRepository.cs" />
+    <Compile Include="Repositories\ReportRepository.cs" />
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\SistemService.cs" />
     <Compile Include="Services\PengaturanService.cs" />
+    <Compile Include="Services\ReportService.cs" />
+    <Compile Include="Reports\Laporan.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Reports\*.frx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
