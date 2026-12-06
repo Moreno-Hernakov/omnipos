@@ -66,7 +66,7 @@ Scope tugas saya (owner **Valencia** = Modul 6 Laporan & Analitik): T-30, T-31, 
   - Filter Cabang manager1 `Enabled=false`; akun `cashier` ditolak `InvalidOperationException`.
 - Dashboard: admin 9 produk skala 6; manager1 9 produk skala 4; urutan Jumlah terjual/Omzet berfungsi; cabang manager terkunci.
 - PDF keempat jenis diekspor dan diperiksa visual: A4 15 mm, bingkai penuh, header toko/periode/filter, header kolom, baris total, footer `Halaman n dari m` (Mutasi 2 halaman).
-- Status T-30..T-33 di `docs/02-TASKS.md` → `✅`. Sync GitHub belum dijalankan (token/issue tidak tersedia).
+- Status T-30..T-33 di `docs/02-TASKS.md` → `✅`; issue GitHub #19–#22 ditutup lewat `tools/github-mcp/sync-tasks.ps1 -Direction toGitHub` (cek akhir: semua sinkron).
 
 ### Catatan
 
