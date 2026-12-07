@@ -13,9 +13,10 @@ Artinya: clone repo tidak otomatis memberi database. Yang dibagikan adalah **ske
 | Berkas | Isi |
 | :--- | :--- |
 | `setup.ps1` | Jalankan sekali setelah clone: import schema + seed. |
-| `schema_pos.sql` | DDL 16 tabel + konfigurasi awal + akun `admin`. |
+| `schema_pos.sql` | DDL 16 tabel + konfigurasi awal + akun `admin`, termasuk ekstensi transfer T-22 untuk instalasi baru. |
 | `seed_demo.sql` | Data contoh retail, F&B, dan jasa untuk demonstrasi. Aman dijalankan ulang. |
 | `seed_laporan.sql` | Fixture tambahan untuk pengujian laporan pada DB v1; bukan seed standar atau migration. |
+| `migrations/001_t22_transfer.ps1` | Preview/apply upgrade database existing ke struktur transfer T-22; tidak menjalankan seed. |
 
 ## Seeder Laporan (DB v1)
 
@@ -32,6 +33,51 @@ Jika root memakai password, ikuti pola koneksi lokal yang dipakai saat setup (mi
 Baris `stock_movements` dari fixture diberi keterangan `REPORT-SEED fixture only; does not change master stock` dan hanya untuk menguji query/grid laporan. Baris tersebut **tidak** mengubah `products.stok` atau `branch_materials.stok`, sehingga tidak boleh dianggap sebagai saldo inventaris aktif atau riwayat transaksi nyata. Skrip bersifat additive dan idempotent: prefix `VALEN-RPT-` pada ID nota/dokumen dipertahankan sebagai kunci kompatibilitas rerun, bukan nama tampilan seeder.
 
 Baris yang sudah diimpor lewat skrip lama tetap memakai keterangan lama; rename ini tidak menulis ulang data existing.
+
+## Upgrade database existing ke T-22
+
+Instalasi baru dari `schema_pos.sql` sudah memiliki `stock_transfer_details.tujuan_product_id INT NULL`, FK `fk_std_tujuan_product` ke `products.id` dengan `ON DELETE RESTRICT`, dan sumber ledger `transfer_cancel` pada posisi terakhir ENUM. Tidak ada CHECK yang mewajibkan target histori lama. Database tetap **`db_uas_pos`**, bukan DB v2; tidak ada perubahan settlement, shift, saldo awal, atau FK lainnya.
+
+Untuk database existing v1, **jangan mengimpor setup/seed ulang sebagai migration**. `CREATE TABLE IF NOT EXISTS` tidak menambahkan kolom ke tabel existing. Gunakan skrip migration berikut dari root `UAS_POS/` setelah build aplikasi:
+
+```powershell
+# Preview saja: tidak menulis DDL, mapping, seed, atau data lainnya
+powershell -ExecutionPolicy Bypass -File database\migrations\001_t22_transfer.ps1
+```
+
+Config default adalah `src\OmniPos\bin\Debug\OmniPos.exe.config`, bukan `App.config` source. Skrip membaca `OmniPosDb` lewat XML dan MySql.Data output build, tidak mencetak password, dan menolak nama database selain `db_uas_pos`. Assembly dicari di direktori config; jika config salinan tidak membawa DLL, skrip memakai DLL dari output Debug aplikasi. Untuk endpoint uji/salinan, gunakan `-ConfigPath "D:\uji\OmniPos.exe.config"` yang menunjuk server salinan; jangan mengganti config produksi untuk pengujian.
+
+Preview menampilkan host/port/database, jumlah detail produk pending, mapping yang masih diperlukan, dan DDL yang direncanakan. Exit code **0** berarti preflight/operasi berhasil; **1** berarti ditolak atau gagal, dengan tahap serta alasan. Preview juga exit 1 bila ada pending product yang belum bisa dipetakan. Tanpa `-Apply`, tidak ada write meskipun CSV diberikan.
+
+### Backup, downtime, dan mapping legacy
+
+1. Tutup aplikasi **seluruh anggota/komputer** yang memakai database target. Downtime adalah prasyarat operator; transaksi DML bukan perlindungan untuk DDL.
+2. Buat backup penuh memakai tool server operator (misalnya `mysqldump`/`mariadb-dump` atau ekspor phpMyAdmin). **Uji restore ke server salinan**, bukan menimpa database kerja. Simpan backup di luar folder data server.
+3. Jika ada produk pada transfer pending lama yang targetnya belum tercatat, siapkan CSV UTF-8. Contoh berikut hanya untuk detail yang benar-benar telah dikonfirmasi operator:
+
+```csv
+detail_id,tujuan_product_id
+1,10
+```
+
+Header boleh dihilangkan. Setiap ID harus integer > 0. Detail ganda, CSV untuk detail bahan/completed/cancelled/tidak ada, target tidak ada/salah cabang/bukan retail/nonaktif, dan pending product yang tidak terpetakan ditolak **sebelum DDL**. Target baru harus produk retail aktif di cabang tujuan header. Tidak ada pencocokan nama/kode atau auto-clone. Pending bahan memakai identitas bahan global dan tidak membutuhkan CSV. Histori completed/cancelled lama dibiarkan NULL bila targetnya tidak pernah tercatat.
+
+Preflight memeriksa 16 tabel InnoDB, nama/urutan/tipe/nullability kolom serta FK terhadap schema yang dikirim. ENUM sumber wajib persis enam sumber v1 atau tujuh dengan `transfer_cancel` terakhir. Kolom/FK parsial yang tidak sesuai, CHECK tambahan, dan ENUM asing ditolak; skrip tidak menimpanya. Target yang sudah dipetakan tidak perlu dicantumkan kembali. CSV target sama boleh diulang; target berbeda dari existing ditolak, bukan ditimpa. Produk yang dinonaktifkan setelah pemetaan tidak memaksa mapping lama diubah.
+
+### Apply dan pemulihan
+
+```powershell
+# Hanya setelah backup diuji restore dan semua aplikasi ditutup
+powershell -ExecutionPolicy Bypass -File database\migrations\001_t22_transfer.ps1 `
+  -Apply -BackupPath "D:\backup\omnipos-before-t22.sql" `
+  -MappingCsv "D:\backup\pending-transfer-map.csv"
+```
+
+Hilangkan `-MappingCsv` bila tidak ada pending product yang belum dipetakan. `-Apply` selalu memerlukan `-BackupPath` berupa file existing nonkosong, termasuk saat rerun. Pemeriksaan file **hanya membuktikan keberadaan/ukuran**, bukan keabsahan isi backup atau keberhasilan restore.
+
+Urutan apply: preflight seluruh struktur/mapping → snapshot data → DDL yang belum ada → revalidasi header/detail → update mapping berparameter dalam transaksi DML → verifikasi struktur/mapping, jumlah baris 16 tabel, dan fingerprint SHA-256 isi data lama. Fingerprint membedakan teks kosong, spasi akhir, separator, dan NULL; kolom tujuan saja dikecualikan dari fingerprint lalu diperiksa terpisah. Saldo produk/bahan, header/detail nota, dan seluruh ledger termasuk dalam pemeriksaan. Fingerprint bukan pengganti backup serta uji restore.
+
+**DDL MySQL melakukan implicit commit.** Jika gagal sesudah suatu DDL, struktur yang telah berhasil dapat tetap ada walaupun DML mapping di-rollback. Skrip berhenti dengan tahap kegagalan; tidak drop kolom, seed ulang, retry otomatis, atau menjanjikan rollback DDL. Jangan membuka aplikasi sampai struktur/data dipastikan lengkap. Periksa kondisi pada salinan backup, lalu pulihkan backup dengan tool operator bila perlu; jangan memperbaiki struktur parsial secara coba-coba pada database kerja. Rerun struktur T-22 yang lengkap dengan seluruh pending product sudah dipetakan adalah no-op dan tidak memerlukan CSV.
 
 ## Cara Tercepat (setelah clone)
 

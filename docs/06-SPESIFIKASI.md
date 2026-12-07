@@ -127,10 +127,25 @@ Aturan:
 Aturan:
 
 - Setiap perubahan stok mencatat jumlah sebelum dan sesudah.
-- Setiap perubahan stok mencatat sumbernya: penjualan, restock, opname, transfer, atau void.
+- Sumber mutasi: `sale`, `restock`, `opname`, `transfer_out`, `transfer_in`, `void`, dan `transfer_cancel`. Ledger append-only; koreksi memakai mutasi baru, bukan menghapus riwayat.
 - Mutasi karena penjualan, hold, dan void dicatat oleh proses transaksi (T-20). Restock, opname, dan transfer dicatat oleh inventaris (T-22). Keduanya memakai tabel dan kolom `stock_movements` yang sama.
-- Stok dipisahkan per cabang.
-- Transfer memiliki status perjalanan dan tidak mengurangi stok dua kali.
+- Stok dipisahkan per cabang. Produk retail memakai saldo `products.stok`; bahan memakai `branch_materials` dengan identitas bahan global. Menu F&B dan jasa tidak menerima saldo produk jadi.
+- Aksi inventaris hanya untuk Super Admin atau Branch Manager aktif. Super Admin memilih satu cabang nyata; Branch Manager terkunci pada cabangnya. Validasi service memakai pengguna dan flag tersimpan, bukan hanya menu atau salinan sesi. Jika mode layar basi, aksi terkait ditolak dan pengguna diminta masuk ulang.
+- Qty retail bulat; qty bahan maksimal 2 desimal. Stok masuk harus > 0; stok fisik opname >= 0. Nilai tidak dipotong/dibulatkan diam-diam, saldo tidak boleh negatif atau melampaui kapasitas kolom.
+- Opname membandingkan stok sistem yang dilihat pengguna dengan saldo terkunci. Bila berubah, minta muat ulang tanpa menimpa perubahan baru. Selisih tidak nol wajib alasan; selisih nol tidak menulis ledger.
+- Harga bahan baru opsional; kosong berarti tetap, nilai 0 yang dipilih eksplisit sah. Perubahan harga dan rekalkulasi HPP menu terkait seluruh cabang commit bersama restock. Rekalkulasi hanya saat F&B dan BOM tersimpan aktif; saat BOM mati HPP manual dipertahankan. Snapshot HPP nota tidak diubah.
+- Dokumen restock opsional maksimal 50 karakter; keterangan maksimal 255. Peringatan menipis hanya bahan dengan stok <= stok_minimum; tidak ada ambang retail rekaan.
+
+#### 5.4.1 Transfer dan Upgrade Schema T-22
+
+- Tetap memakai database aktif `db_uas_pos`; upgrade T-22 hanya menambah `stock_transfer_details.tujuan_product_id` nullable dengan FK RESTRICT dan sumber `transfer_cancel`. Tidak membawa seluruh DB v2 atau perubahan settlement/shift. Database existing mengikuti migration terpisah; setup/seed bukan migration.
+- Produk asal dan tujuan dipilih eksplisit: retail aktif yang sudah ada pada cabangnya masing-masing. Kode/nama boleh berbeda; tidak auto-clone, tidak mencocokkan otomatis, dan harga/HPP tujuan tidak ditimpa. Bahan memakai identitas global dengan tujuan_product_id NULL.
+- Kirim membuat `pending`, mengurangi asal sekali dan menulis `transfer_out`. Terima hanya dalam konteks cabang tujuan, menambah tujuan dan menulis `transfer_in`, status menjadi `completed`. Batal hanya dalam konteks asal untuk `pending`, mengembalikan jumlah mutasi kirim asli melalui `transfer_cancel`, status menjadi `cancelled`.
+- `completed`/`cancelled` terminal. Kunci header/saldo dan status bersyarat pada satu transaksi mencegah terima/batal ganda, termasuk dua pemanggil bersamaan. Produk yang dinonaktifkan sesudah kirim tetap boleh diterima/dipulihkan bila identitas/tipe/cabang tidak berubah.
+- Cabang header adalah cabang operasional; asal kirim read-only mengikutinya. Daftar menampilkan transfer masuk/keluar beserta rincian asal/tujuan/qty sebelum aksi. Metadata produk tujuan untuk Branch Manager bukan hak melihat saldo/riwayat cabang lain.
+- Nomor baru `TRF-<asal minimal 2 digit>-<yyyyMMdd>-<urut minimal 4 digit>`, urut per asal/hari di dalam transaksi. Nomor existing dipertahankan.
+- Pending produk lama wajib mapping eksplisit yang tervalidasi sebelum upgrade. Histori final tanpa mapping tetap read-only dengan penanda tujuan tidak tercatat; jangan membuat mapping rekaan. DDL melakukan implicit commit; backup, downtime, dan uji salinan diperlukan sebelum menerapkan migration pada database kerja.
+- Riwayat read-only mencakup item nonaktif dan pembatalan transfer. Periode memakai waktu mutasi dengan tanggal akhir inklusif; saldo hanya bermakna per item/satuan, bukan total lintas item. Kegagalan refresh setelah commit dilaporkan sebagai tersimpan dengan peringatan, bukan alasan mengirim ulang aksi.
 
 ### 5.5 Operasional Kasir & Layanan
 

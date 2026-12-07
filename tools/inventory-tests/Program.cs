@@ -1,0 +1,179 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Windows.Forms;
+
+namespace InventoryChecks
+{
+    internal sealed class TestCase
+    {
+        public string Group;
+        public string Name;
+        public Action Run;
+    }
+
+    internal static class Program
+    {
+        [STAThread]
+        private static int Main(string[] args)
+        {
+            Application.EnableVisualStyles();
+            Application.SetCompatibleTextRenderingDefault(false);
+            Parse(args);
+            if (args.Length > 0 && args[0] == "--stock-price-worker")
+                return StockChecks.RunPriceWorker();
+
+            if (args.Length > 0 && args[0] == "--worker")
+            {
+                return ProcessChecks.RunWorker(args);
+            }
+
+            List<TestCase> cases = BuildCases();
+            if (string.IsNullOrEmpty(Ctx.Group))
+            {
+                Console.Error.WriteLine("Gunakan --group migration|stock|transfer|history|ui|all.");
+                return 2;
+            }
+
+            int ran = 0;
+            int failed = 0;
+            foreach (TestCase test in cases)
+            {
+                if (Ctx.Group != "all" && test.Group != Ctx.Group) continue;
+                if (!string.IsNullOrEmpty(Ctx.Case) && !string.Equals(Ctx.Case, test.Name, StringComparison.OrdinalIgnoreCase)) continue;
+                Ctx.CurrentCase = test.Group + "/" + test.Name;
+                Console.WriteLine("START " + Ctx.CurrentCase);
+                Console.Out.Flush();
+
+                try
+                {
+                    if (test.Group != "migration") PrepareAppDatabase();
+                    if (test.Group == "ui")
+                    {
+                        using (DialogPlan fallback = new DialogPlan())
+                        {
+                            test.Run();
+                            lock (fallback.TidakDikenal)
+                                Check.Sama(0, fallback.TidakDikenal.Count,
+                                    "unexpected UI dialog: " + string.Join(" | ", fallback.TidakDikenal.ToArray()));
+                        }
+                    }
+                    else
+                    {
+                        test.Run();
+                    }
+                    Console.WriteLine("PASS " + Ctx.CurrentCase);
+                }
+                catch (Exception ex)
+                {
+                    failed++;
+                    Console.Error.WriteLine("FAIL " + Ctx.CurrentCase + " " + ex);
+                }
+                ran++;
+            }
+
+            if (ran == 0)
+            {
+                Console.Error.WriteLine("Tidak ada kasus cocok untuk group/case yang diminta.");
+                return 2;
+            }
+
+            Console.WriteLine("SUMMARY group=" + Ctx.Group + " cases=" + ran +
+                " failed=" + failed + " seconds-sized=target");
+            return failed == 0 ? 0 : 1;
+        }
+
+        private static List<TestCase> BuildCases()
+        {
+            return new List<TestCase>
+            {
+                C("migration", "fresh-plan-apply-rerun", MigrationChecks.FreshPlanApplyRerun),
+                C("migration", "preserves-all-tables", MigrationChecks.PreservesTables),
+                C("migration", "rejects-partial-schema", MigrationChecks.RejectsPartialSchema),
+                C("migration", "rejects-invalid-mappings", MigrationChecks.RejectsInvalidMappings),
+                C("migration", "rejects-existing-wrong-targets", MigrationChecks.RejectsExistingWrongTargets),
+                C("migration", "accepts-inactive-legitimate-target", MigrationChecks.AcceptsInactiveLegitimateTarget),
+                C("migration", "pure-v1-apply-preserves-history", MigrationChecks.PureV1ApplyPreservesHistory),
+                C("migration", "no-csv-blocks-before-ddl", MigrationChecks.NoCsvBlocksBeforeDdl),
+                C("migration", "pure-v1-invalid-mapping-matrix", MigrationChecks.PureV1MappingRejections),
+                C("migration", "pending-material-without-csv", MigrationChecks.PendingMaterialWithoutCsv),
+                C("migration", "apply-rerun-idempotence", MigrationChecks.RerunApplyIsIdempotent),
+                C("migration", "rejects-wrong-type-and-enum", MigrationChecks.RejectsWrongTypeAndEnum),
+                C("migration", "foreign-key-rejects-invalid-target", MigrationChecks.ForeignKeyRejectsInvalidTarget),
+                C("migration", "restricted-user-alter-failure", MigrationChecks.RestrictedUserAlterFails),
+                C("migration", "inactive-existing-target-apply", MigrationChecks.InactiveExistingTargetApplyIsValid),
+                C("stock", "product-restock-ledger", StockChecks.ProductRestock),
+                C("stock", "material-restock-hpp-branches", StockChecks.MaterialRestockHpp),
+                C("stock", "material-hpp-atomic-rollback", StockChecks.MaterialHppRollback),
+                C("stock", "opname-adjustment-and-stale", StockChecks.Opname),
+                C("stock", "authorization-and-flags", StockChecks.Authorization),
+                C("stock", "numeric-text-price-boundaries", StockChecks.NumericTextPriceBoundaries),
+                C("stock", "opname-matrix-stale-bom-overflow", StockChecks.OpnameMatrixAndStaleBom),
+                C("transfer", "send-receive-state-ledger", TransferChecks.SendReceive),
+                C("transfer", "cancel-restores-origin", TransferChecks.CancelRestores),
+                C("transfer", "validates-target-and-insufficient-stock", TransferChecks.ValidationAtomicity),
+                C("transfer", "cancel-invalid-destination", TransferChecks.CancelRestoresWhenDestinationInvalid),
+                C("transfer", "two-process-stock-race", ProcessChecks.ConcurrentRace),
+                C("transfer", "aggregate-target-balance", TransferChecks.AggregatesMultipleSourcesToOneDestination),
+                C("transfer", "normalize-duplicate-source", TransferChecks.NormalizesDuplicateSources),
+                C("transfer", "reject-conflicting-mapping", TransferChecks.RejectsConflictingDuplicateMapping),
+                C("transfer", "create-material-target-balance", TransferChecks.MaterialTargetWithoutBalance),
+                C("transfer", "terminal-repeat-rejection", TransferChecks.FinalRepeatRejected),
+                C("transfer", "receive-cancel-overflow", TransferChecks.OverflowReceiveCancel),
+                C("transfer", "corrupt-original-ledger", TransferChecks.RejectsCorruptOriginalLedger),
+                C("transfer", "inactive-after-dispatch", TransferChecks.AllowsInactiveAfterDispatch),
+                C("transfer", "cancel-current-balance", TransferChecks.CancellationUsesCurrentBalance),
+                C("transfer", "sql-rollback-atomicity", TransferChecks.SqlRollbackAtomicity),
+                C("transfer", "changed-source-identity", TransferChecks.RejectsChangedSourceIdentity),
+                C("transfer", "concurrent-unique-numbers", ProcessChecks.ConcurrentSendNumbers),
+                C("transfer", "double-receive-race", ProcessChecks.DoubleReceiveRace),
+                C("transfer", "receive-cancel-race", ProcessChecks.ReceiveCancelRace),
+                C("history", "date-boundaries-inclusive", HistoryChecks.DateBoundaries),
+                C("history", "100-row-page-boundaries", HistoryChecks.Pages),
+                C("history", "authorization-and-invalid-page", HistoryChecks.Validation),
+                C("history", "projection-latest-filter-and-scope", HistoryChecks.ProjectionAndScope),
+                C("ui", "inventory-control-state-and-low-stock", UiChecks.ControlState),
+                C("ui", "draft-guard-navigation-close-logout", UiChecks.DraftGuards),
+                C("ui", "shell-dispatch-roles-and-audit-surface", UiChecks.ShellSurface),
+                C("ui", "login-restock-opname-transfer-history-e2e", UiChecks.InventoryJourney),
+                C("ui", "save-confirm-before-refresh", UiChecks.SaveFlow)
+            };
+        }
+
+        private static TestCase C(string group, string name, Action run)
+        {
+            return new TestCase { Group = group, Name = name, Run = run };
+        }
+
+        private static void PrepareAppDatabase()
+        {
+            Db.LoadNew();
+            Fixture.Reset();
+        }
+
+        private static void Parse(string[] args)
+        {
+            for (int i = 0; i < args.Length; i++)
+            {
+                string key = args[i];
+                if (key == "--group" && i + 1 < args.Length) Ctx.Group = args[++i].ToLowerInvariant();
+                else if (key == "--case" && i + 1 < args.Length) Ctx.Case = args[++i];
+                else if (key == "--root" && i + 1 < args.Length) Ctx.RootDir = args[++i];
+                else if (key == "--schema-v1" && i + 1 < args.Length) Ctx.SchemaV1 = args[++i];
+                else if (key == "--schema-new" && i + 1 < args.Length) Ctx.SchemaNew = args[++i];
+                else if (key == "--migration" && i + 1 < args.Length) Ctx.MigrationScript = args[++i];
+                else if (key == "--config" && i + 1 < args.Length) Ctx.ConfigPath = args[++i];
+                else if (key == "--engine-root" && i + 1 < args.Length) Ctx.EngineRoot = args[++i];
+                else if (key == "--port" && i + 1 < args.Length) Ctx.Port = int.Parse(args[++i], CultureInfo.InvariantCulture);
+                else if (key == "--work" && i + 1 < args.Length) Ctx.WorkDir = args[++i];
+                else if (key == "--artifacts" && i + 1 < args.Length) Ctx.ArtifactDir = args[++i];
+            }
+            if (string.IsNullOrEmpty(Ctx.WorkDir)) Ctx.WorkDir = Path.GetTempPath();
+            if (string.IsNullOrEmpty(Ctx.ConfigPath))
+                Ctx.ConfigPath = AppDomain.CurrentDomain.SetupInformation.ConfigurationFile;
+            if (string.IsNullOrEmpty(Ctx.ExePath))
+                Ctx.ExePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "InventoryChecks.exe");
+        }
+    }
+}

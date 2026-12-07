@@ -78,6 +78,18 @@
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\SistemService.cs" />
     <Compile Include="Services\PengaturanService.cs" />
+    <Compile Include="Models\DataInventaris.cs" />
+    <Compile Include="Repositories\InventoryRepository.cs" />
+    <Compile Include="Repositories\TransferStokRepository.cs" />
+    <Compile Include="Repositories\RecipeRepository.cs" />
+    <Compile Include="Services\InventoryService.cs" />
+    <Compile Include="Services\RecipeService.cs" />
+    <Compile Include="Controls\UcInventaris.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcInventaris.Designer.cs">
+      <DependentUpon>UcInventaris.cs</DependentUpon>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />

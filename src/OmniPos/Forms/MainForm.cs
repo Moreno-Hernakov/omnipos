@@ -253,6 +253,12 @@ namespace OmniPos.Forms
 
         private void BukaMenu(string kunci, string judul, Button tombol)
         {
+            UcInventaris inventarisAktif = halamanAktif as UcInventaris;
+            if (inventarisAktif != null && !inventarisAktif.BolehTinggalkanHalaman())
+            {
+                return;
+            }
+
             TampilkanHalaman(kunci, judul);
 
             labelJudulHalaman.Text = judul;
@@ -300,6 +306,15 @@ namespace OmniPos.Forms
                     NamaPeran(pengguna.Role) + " - " + pengaturan.NamaCabang,
                     AmbilModulAktif());
                 return beranda;
+            }
+
+            if (kunci == "stok-masuk" || kunci == "stok-opname" ||
+                kunci == "stok-transfer" || kunci == "stok-mutasi")
+            {
+                UcInventaris inventaris = new UcInventaris();
+                inventaris.AturData(pengguna, pengaturan);
+                inventaris.PilihTab(kunci);
+                return inventaris;
             }
 
             // Modul lain belum memiliki UserControl; shell menampilkan halaman sementara.
@@ -388,6 +403,24 @@ namespace OmniPos.Forms
             {
                 KeluarKarenaLogout = true;
                 Close();
+            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!e.Cancel)
+            {
+                UcInventaris inventarisAktif = halamanAktif as UcInventaris;
+                if (inventarisAktif != null && !inventarisAktif.BolehTinggalkanHalaman())
+                {
+                    e.Cancel = true;
+                }
+            }
+
+            if (e.Cancel)
+            {
+                KeluarKarenaLogout = false;
             }
         }
 

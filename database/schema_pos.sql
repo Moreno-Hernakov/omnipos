@@ -202,8 +202,10 @@ CREATE TABLE IF NOT EXISTS `stock_transfer_details` (
     `transfer_id` INT NOT NULL,
     `tipe_item` ENUM('product', 'material') NOT NULL DEFAULT 'product',
     `item_id` INT NOT NULL,
+    `tujuan_product_id` INT NULL,
     `qty` DECIMAL(10,2) NOT NULL,
-    CONSTRAINT `fk_std_transfer` FOREIGN KEY (`transfer_id`) REFERENCES `stock_transfers` (`id`) ON DELETE CASCADE
+    CONSTRAINT `fk_std_transfer` FOREIGN KEY (`transfer_id`) REFERENCES `stock_transfers` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_std_tujuan_product` FOREIGN KEY (`tujuan_product_id`) REFERENCES `products` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Tabel Buku Besar Mutasi Stok (kartu stok & audit)
@@ -216,7 +218,7 @@ CREATE TABLE IF NOT EXISTS `stock_movements` (
     `qty` DECIMAL(10,2) NOT NULL,
     `stok_sebelum` DECIMAL(10,2) NOT NULL,
     `stok_sesudah` DECIMAL(10,2) NOT NULL,
-    `sumber` ENUM('sale', 'restock', 'opname', 'transfer_in', 'transfer_out', 'void') NOT NULL,
+    `sumber` ENUM('sale', 'restock', 'opname', 'transfer_in', 'transfer_out', 'void', 'transfer_cancel') NOT NULL,
     `ref_id` INT NULL,
     `nomor_dokumen` VARCHAR(50) NULL,
     `keterangan` VARCHAR(255) NULL,
