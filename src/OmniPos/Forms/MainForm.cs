@@ -317,6 +317,27 @@ namespace OmniPos.Forms
                 return inventaris;
             }
 
+            if (kunci == "produk")
+            {
+                UcMasterProduk masterProduk = new UcMasterProduk();
+                masterProduk.AturData(pengguna, pengaturan);
+                return masterProduk;
+            }
+
+            if (kunci == "bahan")
+            {
+                UcBahanBaku bahanBaku = new UcBahanBaku();
+                bahanBaku.AturData(pengguna, pengaturan);
+                return bahanBaku;
+            }
+
+            if (kunci == "resep")
+            {
+                UcResepBOM resepBom = new UcResepBOM();
+                resepBom.AturData(pengguna, pengaturan);
+                return resepBom;
+            }
+
             // Modul lain belum memiliki UserControl; shell menampilkan halaman sementara.
             UcSegeraHadir segeraHadir = new UcSegeraHadir();
             segeraHadir.AturJudul(judul);

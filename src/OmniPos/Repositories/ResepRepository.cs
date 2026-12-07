@@ -1,12 +1,71 @@
 using System;
 using System.Collections.Generic;
 using MySql.Data.MySqlClient;
+using OmniPos.Models;
 
 namespace OmniPos.Repositories
 {
-    // Query minimal untuk rekalkulasi HPP bahan baku. Koneksi/transaksi milik pemanggil.
-    public class RecipeRepository
+    public class ResepRepository
     {
+        public List<ResepItem> AmbilResepProduk(int productId)
+        {
+            List<ResepItem> hasil = new List<ResepItem>();
+            const string query =
+                "SELECT pr.id, pr.product_id, pr.raw_material_id, " +
+                "rm.nama_bahan, rm.satuan, pr.takaran, rm.harga_beli_satuan " +
+                "FROM product_recipes pr " +
+                "INNER JOIN raw_materials rm ON rm.id = pr.raw_material_id " +
+                "WHERE pr.product_id = @productId " +
+                "ORDER BY rm.nama_bahan ASC";
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
+            {
+                perintah.Parameters.AddWithValue("@productId", productId);
+                koneksi.Open();
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    while (pembaca.Read())
+                    {
+                        ResepItem item = new ResepItem();
+                        item.Id = pembaca.GetInt32("id");
+                        item.ProductId = pembaca.GetInt32("product_id");
+                        item.RawMaterialId = pembaca.GetInt32("raw_material_id");
+                        item.NamaBahan = pembaca.GetString("nama_bahan");
+                        item.Satuan = pembaca.GetString("satuan");
+                        item.Takaran = pembaca.GetDecimal("takaran");
+                        item.HargaBeliSatuan = pembaca.GetDecimal("harga_beli_satuan");
+                        hasil.Add(item);
+                    }
+                }
+            }
+
+            return hasil;
+        }
+
+        public void GantiResep(MySqlConnection koneksi, MySqlTransaction transaksi,
+            int productId, List<ResepItem> items)
+        {
+            using (MySqlCommand hapus = new MySqlCommand(
+                "DELETE FROM product_recipes WHERE product_id=@id", koneksi, transaksi))
+            {
+                hapus.Parameters.AddWithValue("@id", productId);
+                hapus.ExecuteNonQuery();
+            }
+            foreach (ResepItem item in items)
+            {
+                using (MySqlCommand tambah = new MySqlCommand(
+                    "INSERT INTO product_recipes(product_id,raw_material_id,takaran) VALUES(@p,@b,@q)",
+                    koneksi, transaksi))
+                {
+                    tambah.Parameters.AddWithValue("@p", productId);
+                    tambah.Parameters.AddWithValue("@b", item.RawMaterialId);
+                    tambah.Parameters.AddWithValue("@q", item.Takaran);
+                    tambah.ExecuteNonQuery();
+                }
+            }
+        }
         // Produk F&B (semua cabang) yang memakai bahan ini, beserta seluruh komponen resepnya.
         public List<int> AmbilProdukMemakaiBahan(MySqlConnection koneksi,
             MySqlTransaction transaksi, int rawMaterialId)

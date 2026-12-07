@@ -255,6 +255,128 @@ namespace InventoryChecks
             }
         }
 
+        public static void MasterJourney()
+        {
+            foreach(User actor in new[]{Api.Admin(),Api.Bm1(),Api.Kasir()})
+            using(MainForm form=new MainForm())
+            using(DialogPlan dialogs=new DialogPlan())
+            {
+                form.Pengguna=actor; form.Show(); form.Size=new Size(1100,700); Ui.Pump(50);
+                string[] keys={"produk","bahan","resep"};
+                if(actor.Role=="cashier")
+                {
+                    foreach(string key in keys) Check.Benar(Ui.MenuButton(form,key)==null,"cashier cannot access "+key);
+                    continue;
+                }
+                foreach(string key in keys)
+                {
+                    Ui.Klik(Ui.MenuButton(form,key)); Ui.Pump(50);
+                    Panel content=Ui.Wajib<Panel>(form,"panelKonten");
+                    Check.Benar(content.Controls.Count==1,"one active master page");
+                    Control page=content.Controls[0];
+                    Check.Benar(key=="produk"?page is UcMasterProduk:key=="bahan"?page is UcBahanBaku:page is UcResepBOM,"master dispatch "+key);
+                    if(key=="produk")
+                    {
+                        Ui.Klik(Ui.Wajib<Button>(page,"buttonBaru"));
+                        Ui.Wajib<TextBox>(page,"textBoxKode").Text="UI-"+actor.Id;
+                        Ui.Wajib<TextBox>(page,"textBoxNama").Text="Produk UI "+actor.Id;
+                        Ui.Wajib<ComboBox>(page,"comboBoxTipe").SelectedItem="retail";
+                        Ui.Wajib<NumericUpDown>(page,"numericUpDownHarga").Value=100m;
+                        Ui.Klik(Ui.Wajib<Button>(page,"buttonSimpan"));
+                        Check.Sama(1,Db.Jumlah("SELECT COUNT(*) FROM products WHERE kode_item=@kode AND stok=0",Db.P("@kode","UI-"+actor.Id)),"UI creates product with zero stock");
+                        Ui.Wajib<TextBox>(page,"textBoxNama").Text="Produk UI edited "+actor.Id;
+                        Ui.Klik(Ui.Wajib<Button>(page,"buttonSimpan"));
+                        Check.Sama(1,Db.Jumlah("SELECT COUNT(*) FROM products WHERE nama_produk=@nama",Db.P("@nama","Produk UI edited "+actor.Id)),"UI edits product");
+                        UcKategori category=Ui.Wajib<UcKategori>(page,"ucKategori");
+                        Ui.Wajib<TabControl>(page,"tabControlMaster").SelectedTab=Ui.Wajib<TabPage>(page,"tabPageKategori");
+                        Ui.Klik(Ui.Wajib<Button>(category,"buttonBaru"));
+                        Ui.Wajib<TextBox>(category,"textBoxNamaKategori").Text="Kategori UI "+actor.Id;
+                        Ui.Wajib<ComboBox>(category,"comboBoxTipeBisnis").SelectedItem="retail";
+                        Ui.Klik(Ui.Wajib<Button>(category,"buttonSimpan"));
+                        Check.Sama(1,Db.Jumlah("SELECT COUNT(*) FROM categories WHERE nama_kategori=@nama",Db.P("@nama","Kategori UI "+actor.Id)),"UI creates category");
+                    }
+                    else if(key=="bahan")
+                    {
+                        SelectMasterRow(Ui.Wajib<DataGridView>(page,"dataGridViewBahan"),1);
+                        Ui.Wajib<NumericUpDown>(page,"numericUpDownHargaBeli").Value=3m;
+                        Ui.Klik(Ui.Wajib<Button>(page,"buttonSimpan"));
+                        Check.Sama(3m,Db.HargaBahan(1),"UI saves ingredient price");
+                        Ui.Klik(Ui.Wajib<Button>(page,"buttonBaru"));
+                        Ui.Wajib<TextBox>(page,"textBoxNamaBahan").Text="Bahan UI "+actor.Id;
+                        Ui.Wajib<ComboBox>(page,"comboBoxSatuan").SelectedItem="gram";
+                        Ui.Wajib<NumericUpDown>(page,"numericUpDownHargaBeli").Value=1m;
+                        Ui.Klik(Ui.Wajib<Button>(page,"buttonSimpan"));
+                        Check.Sama(1,Db.Jumlah("SELECT COUNT(*) FROM raw_materials WHERE nama_bahan=@nama",Db.P("@nama","Bahan UI "+actor.Id)),"UI creates ingredient");
+                    }
+                    else
+                    {
+                        SelectMasterRow(Ui.Wajib<DataGridView>(page,"dataGridViewMenu"),30);
+                        Ui.Wajib<ComboBox>(page,"comboBoxBahan").SelectedValue=1;
+                        Ui.Wajib<NumericUpDown>(page,"numericUpDownTakaran").Value=2m;
+                        Ui.Klik(Ui.Wajib<Button>(page,"buttonTambahBahan"));
+                        Ui.Klik(Ui.Wajib<Button>(page,"buttonSimpanResep"));
+                        Check.Sama(2m,Db.Angka("SELECT takaran FROM product_recipes WHERE product_id=30 AND raw_material_id=1"),"UI recipe saved");
+                        Check.Sama(6m,Db.Hpp(30),"UI HPP saved");
+                    }
+                    Ui.SimpanGambar(form,Path.Combine(Ctx.ArtifactDir,"master-"+actor.Role+"-"+key+".png"));
+                }
+                Ui.Klik(Ui.MenuButton(form,"stok-masuk"));
+                UcInventaris inventory=CurrentInventory(form);
+                Ui.Wajib<RadioButton>(inventory,"radioButtonBahanMasuk").Checked=true;
+                SelectItem(Ui.Wajib<ComboBox>(inventory,"comboBoxItemMasuk"),1);
+                Ui.Wajib<NumericUpDown>(inventory,"numericUpDownQtyMasuk").Value=1m;
+                Ui.Wajib<CheckBox>(inventory,"checkBoxUbahHarga").Checked=true;
+                Ui.Wajib<NumericUpDown>(inventory,"numericUpDownHargaMasuk").Value=4m;
+                dialogs.HarapYa("Konfirmasi Perubahan Harga");
+                dialogs.HarapOk("Stok Masuk");
+                Ui.Klik(Ui.Wajib<Button>(inventory,"buttonSimpanMasuk"));
+                Check.Sama(4m,Db.HargaBahan(1),"UI restock changes material price");
+                Check.Sama(8m,Db.Hpp(30),"UI restock recomputes saved recipe");
+                Ui.Klik(Ui.MenuButton(form,"resep"));
+                Ui.Pump(50);
+                Control recipe=Ui.Wajib<Panel>(form,"panelKonten").Controls[0];
+                Check.Mengandung(Ui.Wajib<Label>(recipe,"labelHppNilai").Text,"8","reopened recipe shows restock HPP");
+                Check.Benar(dialogs.SemuaTerpakai(),"all expected UI confirmations consumed");
+            }
+        }
+
+        public static void PreviewOverflow()
+        {
+            Db.Exec("UPDATE raw_materials SET harga_beli_satuan=100000 WHERE id=1");
+            using(Form host=Host())
+            using(UcResepBOM page=new UcResepBOM())
+            {
+                host.Controls.Add(page); page.Dock=DockStyle.Fill; host.Show();
+                page.AturData(Api.Bm1(),Api.Mode(1));
+                Ui.Wajib<ComboBox>(page,"comboBoxBahan").SelectedValue=1;
+                Ui.Wajib<NumericUpDown>(page,"numericUpDownTakaran").Value=100000m;
+                Ui.Klik(Ui.Wajib<Button>(page,"buttonTambahBahan"));
+                Check.Benar(!Ui.Wajib<Button>(page,"buttonSimpanResep").Enabled,"overflow preview blocks save");
+                Check.Mengandung(Ui.Wajib<Label>(page,"labelPesan").Text,"batas","overflow explained");
+                Check.Sama(1.25m,Db.Angka("SELECT takaran FROM product_recipes WHERE product_id=30"),"overflow draft never persisted");
+                Ui.Wajib<NumericUpDown>(page,"numericUpDownTakaran").Value=1m;
+                Ui.Klik(Ui.Wajib<Button>(page,"buttonTambahBahan"));
+                Check.Benar(Ui.Wajib<Button>(page,"buttonSimpanResep").Enabled,"corrected preview usable");
+                Ui.Klik(Ui.Wajib<Button>(page,"buttonSimpanResep"));
+                Check.Sama(100000m,Db.Hpp(30),"corrected recipe saves");
+            }
+        }
+
+        private static void SelectMasterRow(DataGridView grid,int id)
+        {
+            grid.ClearSelection();
+            foreach(DataGridViewRow row in grid.Rows)
+            {
+                Produk product=row.DataBoundItem as Produk;
+                BahanBaku material=row.DataBoundItem as BahanBaku;
+                if((product!=null&&product.Id==id)||(material!=null&&material.Id==id))
+                {
+                    grid.CurrentCell=row.Cells[0]; row.Selected=true; Ui.Pump(30); return;
+                }
+            }
+            throw new InvalidOperationException("Master row missing: "+id);
+        }
+
         public static void InventoryJourney()
         {
             // Missing submit effects, wrong branch routing, or a missing ledger must fail this journey.

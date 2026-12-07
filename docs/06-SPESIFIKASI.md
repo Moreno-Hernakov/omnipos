@@ -95,8 +95,11 @@ Aturan:
 
 - Kode item harus unik.
 - Produk nonaktif tidak muncul di kasir.
-- HPP dihitung dari total takaran dikali harga bahan.
+- HPP dihitung dari total takaran dikali harga bahan, lalu dibulatkan sekali ke dua desimal (nilai tengah menjauh dari nol). Harga bahan berasal dari database saat simpan resep. Perubahan harga bahan global memperbarui HPP menu terkait lintas cabang jika F&B+BOM aktif; saat BOM mati, HPP manual dipertahankan.
 - Produk jasa tidak memiliki resep dan tidak memotong stok.
+- Produk baru memiliki stok nol; edit master tidak mengubah stok maupun memindahkan cabang produk existing. HPP F&B dengan BOM aktif hanya diperbarui melalui resep/perubahan harga bahan, bukan ditimpa dari editor master.
+- Tipe produk bersaldo atau sudah dipakai dalam resep, transaksi, mutasi, atau transfer tidak dapat diubah. Bahan bersaldo, beresep, atau memiliki histori mutasi/transfer tidak dapat dihapus; satuannya juga tidak dapat diganti. Koreksi nama/harga tetap diperbolehkan sesuai hak akses.
+- Takaran resep harus positif dan maksimal dua desimal; duplikat bahan atau referensi bahan yang sudah tidak tersedia ditolak tanpa menyimpan sebagian perubahan.
 
 ### 5.3 Kasir & Transaksi
 

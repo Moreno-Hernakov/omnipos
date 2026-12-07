@@ -21,6 +21,8 @@ namespace InventoryChecks
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Parse(args);
+            if (args.Length > 0 && args[0] == "--master-worker")
+                return MasterIntegrationChecks.Worker(args);
             if (args.Length > 0 && args[0] == "--stock-price-worker")
                 return StockChecks.RunPriceWorker();
 
@@ -103,6 +105,19 @@ namespace InventoryChecks
                 C("migration", "foreign-key-rejects-invalid-target", MigrationChecks.ForeignKeyRejectsInvalidTarget),
                 C("migration", "restricted-user-alter-failure", MigrationChecks.RestrictedUserAlterFails),
                 C("migration", "inactive-existing-target-apply", MigrationChecks.InactiveExistingTargetApplyIsValid),
+                C("master", "hpp-midpoint-preview-save", MasterIntegrationChecks.Midpoint),
+                C("master", "master-stock-preserved", MasterIntegrationChecks.StockPreserved),
+                C("master", "hpp-master-stale", MasterIntegrationChecks.StaleHpp),
+                C("master", "material-delete-guards", MasterIntegrationChecks.DeleteGuards),
+                C("master", "product-type-and-unit-guards", MasterIntegrationChecks.TypeUnitGuards),
+                C("master", "master-authorization", MasterIntegrationChecks.Authorization),
+                C("master", "recipe-quantity-validation", MasterIntegrationChecks.RecipeValidation),
+                C("master", "hpp-recipe-price-race", MasterIntegrationChecks.RecipePriceRace),
+                C("master", "material-delete-restock-race", MasterIntegrationChecks.DeleteRestockRace),
+                C("master", "recipe-price-atomic-rollback", MasterIntegrationChecks.AtomicRollback),
+                C("master", "read-authorization-technical-boundary", MasterIntegrationChecks.ReadTechnicalBoundary),
+                C("ui", "recipe-preview-overflow-recovery", UiChecks.PreviewOverflow),
+                C("ui", "master-recipe-restock-journey", UiChecks.MasterJourney),
                 C("stock", "product-restock-ledger", StockChecks.ProductRestock),
                 C("stock", "material-restock-hpp-branches", StockChecks.MaterialRestockHpp),
                 C("stock", "material-hpp-atomic-rollback", StockChecks.MaterialHppRollback),

@@ -38,6 +38,7 @@
     <Compile Include="TestSupport.cs" />
     <Compile Include="MigrationChecks.cs" />
     <Compile Include="StockChecks.cs" />
+    <Compile Include="MasterIntegrationChecks.cs" />
     <Compile Include="TransferChecks.cs" />
     <Compile Include="HistoryChecks.cs" />
     <Compile Include="UiChecks.cs" />
