@@ -1122,14 +1122,12 @@ namespace OmniPos.Controls
             // 
             // tabPageTransfer
             // 
-            this.tabPageTransfer.AutoScroll = true;
             this.tabPageTransfer.BackColor = System.Drawing.Color.White;
             // 
             // panelTransferIsi
             // 
-            this.panelTransferIsi.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
-                        | System.Windows.Forms.AnchorStyles.Right)));
             this.panelTransferIsi.BackColor = System.Drawing.Color.White;
+            this.panelTransferIsi.Dock = System.Windows.Forms.DockStyle.Fill;
             // 
             // groupBoxBuatTransfer
             // 

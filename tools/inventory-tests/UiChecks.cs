@@ -231,13 +231,18 @@ namespace InventoryChecks
                     if(key=="stok-transfer")
                     {
                         Panel content=Ui.Wajib<Panel>(inv,"panelTransferIsi");
+                        TabPage page=Ui.Wajib<TabControl>(inv,"tabControlInventaris").SelectedTab;
                         Check.Benar(content.AutoScroll,"konten transfer dapat discroll pada1100x700");
+                        Check.Benar(!page.AutoScroll,"tab transfer tidak ikut scroll (hindari dua bar vertikal)");
+                        Check.Benar(content.Dock==DockStyle.Fill,"panel transfer mengisi tab");
                         content.AutoScrollPosition=new Point(1000,1000);
                     }
                     if(key=="stok-mutasi")
                     {
                         DataGridView grid=Ui.Wajib<DataGridView>(inv,"dataGridViewMutasi");
                         foreach(DataGridViewColumn column in grid.Columns) Check.Benar(column.Visible,"kolom audit terlihat "+column.Name);
+                        Panel filter=Ui.Wajib<Panel>(inv,"panelFilterMutasi");
+                        Check.Benar(!filter.VerticalScroll.Visible,"strip filter mutasi hanya butuh bar horizontal pada1100x700");
                     }
                     Ui.SimpanGambar(form,Path.Combine(Ctx.ArtifactDir,"shell-"+actor.Role+"-"+key+".png"));
                 }

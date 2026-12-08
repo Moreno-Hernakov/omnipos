@@ -142,10 +142,22 @@ namespace OmniPos.Controls
                 kolom.Visible = true;
             }
 
-            // The actual overflow belongs to this panel: its fixed-width child
-            // groups must remain horizontally reachable when the shell shrinks.
-            // The outer transfer tab continues to scroll to the footer vertically.
+            // Satu-satunya scroller tab transfer adalah panel ini: grup anaknya
+            // berlebar tetap, jadi bar horizontal tetap terjangkau saat shell menyempit.
+            // Tab luar tidak boleh ikut AutoScroll, kalau tidak muncul dua bar vertikal.
             panelTransferIsi.AutoScroll = true;
+
+            // Strip filter mutasi juga menggulir mendatar di lebar sempit. Sisakan
+            // tinggi untuk bar horizontal itu, kalau tidak bar vertikal ikut muncul.
+            int isiFilterMutasi = 0;
+            foreach (Control kontrol in panelFilterMutasi.Controls)
+            {
+                if (kontrol.Bottom > isiFilterMutasi)
+                {
+                    isiFilterMutasi = kontrol.Bottom;
+                }
+            }
+            panelFilterMutasi.Height = isiFilterMutasi + SystemInformation.HorizontalScrollBarHeight;
 
             // Navigasi inventaris sudah tersedia di sidebar shell; jangan tampilkan tab duplikat.
             tabControlInventaris.Appearance = TabAppearance.FlatButtons;
