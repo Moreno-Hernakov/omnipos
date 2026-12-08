@@ -1,0 +1,1526 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using MySql.Data.MySqlClient;
+using OmniPos.Models;
+
+namespace OmniPos.Repositories
+{
+    public class TransaksiRepository
+    {
+        private class ItemDiproses
+        {
+            public ProdukKasir Produk { get; set; }
+            public decimal Qty { get; set; }
+            public decimal HppSatuan { get; set; }
+            public decimal Subtotal { get; set; }
+            public List<ResepItem> Resep { get; set; }
+        }
+
+        private class ResepItem
+        {
+            public int RawMaterialId { get; set; }
+            public string NamaBahan { get; set; }
+            public decimal Takaran { get; set; }
+            public decimal HargaBeliSatuan { get; set; }
+        }
+
+        private class MutasiKeluar
+        {
+            public string TipeItem { get; set; }
+            public int ItemId { get; set; }
+            public decimal Qty { get; set; }
+        }
+
+        private class InfoHeaderHold
+        {
+            public int Id { get; set; }
+            public int BranchId { get; set; }
+            public decimal Subtotal { get; set; }
+            public string Status { get; set; }
+        }
+
+        private class InfoHeaderVoid
+        {
+            public int Id { get; set; }
+            public string NomorNota { get; set; }
+            public int BranchId { get; set; }
+            public string Status { get; set; }
+        }
+
+        public List<ProdukKasir> AmbilProdukAktif(
+            int branchId,
+            bool enableRetail,
+            bool enableFnb,
+            bool enableService,
+            string kataKunci,
+            int? categoryId)
+        {
+            List<ProdukKasir> hasil = new List<ProdukKasir>();
+            string klausaTipe = BangunKlausaTipe(enableRetail, enableFnb, enableService);
+
+            if (string.IsNullOrEmpty(klausaTipe))
+            {
+                return hasil;
+            }
+
+            StringBuilder sql = new StringBuilder();
+            sql.Append(
+                "SELECT p.id, p.branch_id, p.category_id, c.nama_kategori, p.kode_item, " +
+                "p.nama_produk, p.tipe, p.harga_jual, p.hpp_manual, p.stok, p.is_active " +
+                "FROM products p " +
+                "LEFT JOIN categories c ON c.id = p.category_id " +
+                "WHERE p.branch_id = @branchId AND p.is_active = 1 " +
+                "AND p.tipe IN (" + klausaTipe + ") ");
+
+            if (categoryId.HasValue && categoryId.Value > 0)
+            {
+                sql.Append("AND p.category_id = @categoryId ");
+            }
+
+            bool adaKataKunci = !string.IsNullOrWhiteSpace(kataKunci);
+            if (adaKataKunci)
+            {
+                sql.Append("AND (p.kode_item LIKE @kataKunci OR p.nama_produk LIKE @kataKunci) ");
+            }
+
+            sql.Append("ORDER BY p.nama_produk ASC");
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            using (MySqlCommand perintah = new MySqlCommand(sql.ToString(), koneksi))
+            {
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+
+                if (categoryId.HasValue && categoryId.Value > 0)
+                {
+                    perintah.Parameters.AddWithValue("@categoryId", categoryId.Value);
+                }
+
+                if (adaKataKunci)
+                {
+                    perintah.Parameters.AddWithValue("@kataKunci", "%" + kataKunci.Trim() + "%");
+                }
+
+                koneksi.Open();
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    int idxCategory = pembaca.GetOrdinal("category_id");
+                    int idxNamaKategori = pembaca.GetOrdinal("nama_kategori");
+
+                    while (pembaca.Read())
+                    {
+                        ProdukKasir produk = new ProdukKasir();
+                        produk.Id = pembaca.GetInt32("id");
+                        produk.BranchId = pembaca.GetInt32("branch_id");
+                        produk.CategoryId = pembaca.IsDBNull(idxCategory) ? (int?)null : pembaca.GetInt32(idxCategory);
+                        produk.NamaKategori = pembaca.IsDBNull(idxNamaKategori) ? "" : pembaca.GetString(idxNamaKategori);
+                        produk.KodeItem = pembaca.GetString("kode_item");
+                        produk.NamaProduk = pembaca.GetString("nama_produk");
+                        produk.Tipe = pembaca.GetString("tipe");
+                        produk.HargaJual = pembaca.GetDecimal("harga_jual");
+                        produk.HppManual = pembaca.GetDecimal("hpp_manual");
+                        produk.Stok = pembaca.GetDecimal("stok");
+                        produk.IsActive = pembaca.GetBoolean("is_active");
+                        hasil.Add(produk);
+                    }
+                }
+            }
+
+            return hasil;
+        }
+
+        public List<KategoriOption> AmbilKategoriAktif(bool enableRetail, bool enableFnb, bool enableService)
+        {
+            List<KategoriOption> hasil = new List<KategoriOption>();
+            string klausaTipe = BangunKlausaTipe(enableRetail, enableFnb, enableService);
+
+            if (string.IsNullOrEmpty(klausaTipe))
+            {
+                return hasil;
+            }
+
+            string query =
+                "SELECT id, nama_kategori, tipe_bisnis " +
+                "FROM categories " +
+                "WHERE tipe_bisnis IN (" + klausaTipe + ") " +
+                "ORDER BY nama_kategori ASC";
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
+            {
+                koneksi.Open();
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    while (pembaca.Read())
+                    {
+                        KategoriOption kategori = new KategoriOption();
+                        kategori.Id = pembaca.GetInt32("id");
+                        kategori.NamaKategori = pembaca.GetString("nama_kategori");
+                        kategori.TipeBisnis = pembaca.GetString("tipe_bisnis");
+                        hasil.Add(kategori);
+                    }
+                }
+            }
+
+            return hasil;
+        }
+
+        public List<PelangganRingkas> AmbilPelangganAktif(int branchId)
+        {
+            List<PelangganRingkas> hasil = new List<PelangganRingkas>();
+            const string query =
+                "SELECT id, nama, no_telp, poin " +
+                "FROM customers " +
+                "WHERE branch_id = @branchId AND is_active = 1 " +
+                "ORDER BY nama ASC";
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
+            {
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                koneksi.Open();
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    int idxTelp = pembaca.GetOrdinal("no_telp");
+
+                    while (pembaca.Read())
+                    {
+                        PelangganRingkas pelanggan = new PelangganRingkas();
+                        pelanggan.Id = pembaca.GetInt32("id");
+                        pelanggan.Nama = pembaca.GetString("nama");
+                        pelanggan.NoTelp = pembaca.IsDBNull(idxTelp) ? "" : pembaca.GetString(idxTelp);
+                        pelanggan.Poin = pembaca.GetInt32("poin");
+                        hasil.Add(pelanggan);
+                    }
+                }
+            }
+
+            return hasil;
+        }
+
+        public List<Transaksi> AmbilDaftarTransaksi(int? branchId, string status, DateTime? tanggal)
+        {
+            List<Transaksi> hasil = new List<Transaksi>();
+            StringBuilder sql = new StringBuilder();
+            sql.Append(
+                "SELECT t.id, t.nomor_nota, t.branch_id, b.nama_cabang, t.user_id, u.nama_lengkap, " +
+                "t.customer_id, c.nama AS nama_pelanggan, t.shift_id, t.waktu, t.subtotal, t.diskon, " +
+                "t.pajak, t.total_akhir, t.uang_bayar, t.kembalian, t.tipe_bayar, t.status, " +
+                "t.label_meja_pelanggan, sj.nomor_antrean " +
+                "FROM transactions t " +
+                "INNER JOIN branches b ON b.id = t.branch_id " +
+                "INNER JOIN users u ON u.id = t.user_id " +
+                "LEFT JOIN customers c ON c.id = t.customer_id " +
+                "LEFT JOIN service_jobs sj ON sj.transaction_id = t.id " +
+                "WHERE 1 = 1 ");
+
+            if (branchId.HasValue && branchId.Value > 0)
+            {
+                sql.Append("AND t.branch_id = @branchId ");
+            }
+
+            bool filterStatus = !string.IsNullOrWhiteSpace(status) && status != "all";
+            if (filterStatus)
+            {
+                sql.Append("AND t.status = @status ");
+            }
+
+            if (tanggal.HasValue)
+            {
+                sql.Append("AND t.waktu >= @tanggalMulai AND t.waktu < @tanggalAkhir ");
+            }
+
+            sql.Append("ORDER BY t.waktu DESC, t.id DESC LIMIT 200");
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            using (MySqlCommand perintah = new MySqlCommand(sql.ToString(), koneksi))
+            {
+                if (branchId.HasValue && branchId.Value > 0)
+                {
+                    perintah.Parameters.AddWithValue("@branchId", branchId.Value);
+                }
+
+                if (filterStatus)
+                {
+                    perintah.Parameters.AddWithValue("@status", status);
+                }
+
+                if (tanggal.HasValue)
+                {
+                    DateTime awalHari = tanggal.Value.Date;
+                    perintah.Parameters.AddWithValue("@tanggalMulai", awalHari);
+                    perintah.Parameters.AddWithValue("@tanggalAkhir", awalHari.AddDays(1));
+                }
+
+                koneksi.Open();
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    while (pembaca.Read())
+                    {
+                        hasil.Add(BacaHeaderTransaksi(pembaca));
+                    }
+                }
+            }
+
+            return hasil;
+        }
+
+        public Transaksi AmbilDetailTransaksi(int transactionId)
+        {
+            const string queryHeader =
+                "SELECT t.id, t.nomor_nota, t.branch_id, b.nama_cabang, t.user_id, u.nama_lengkap, " +
+                "t.customer_id, c.nama AS nama_pelanggan, t.shift_id, t.waktu, t.subtotal, t.diskon, " +
+                "t.pajak, t.total_akhir, t.uang_bayar, t.kembalian, t.tipe_bayar, t.status, " +
+                "t.label_meja_pelanggan, sj.nomor_antrean " +
+                "FROM transactions t " +
+                "INNER JOIN branches b ON b.id = t.branch_id " +
+                "INNER JOIN users u ON u.id = t.user_id " +
+                "LEFT JOIN customers c ON c.id = t.customer_id " +
+                "LEFT JOIN service_jobs sj ON sj.transaction_id = t.id " +
+                "WHERE t.id = @id " +
+                "LIMIT 1";
+
+            const string queryDetail =
+                "SELECT td.id, td.transaction_id, td.product_id, p.kode_item, p.nama_produk, " +
+                "p.tipe, td.qty, td.harga_satuan, td.hpp_satuan, td.subtotal " +
+                "FROM transaction_details td " +
+                "INNER JOIN products p ON p.id = td.product_id " +
+                "WHERE td.transaction_id = @transactionId " +
+                "ORDER BY td.id ASC";
+
+            Transaksi transaksi = null;
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            {
+                koneksi.Open();
+
+                using (MySqlCommand perintahHeader = new MySqlCommand(queryHeader, koneksi))
+                {
+                    perintahHeader.Parameters.AddWithValue("@id", transactionId);
+
+                    using (MySqlDataReader pembaca = perintahHeader.ExecuteReader())
+                    {
+                        if (pembaca.Read())
+                        {
+                            transaksi = BacaHeaderTransaksi(pembaca);
+                        }
+                    }
+                }
+
+                if (transaksi == null)
+                {
+                    return null;
+                }
+
+                using (MySqlCommand perintahDetail = new MySqlCommand(queryDetail, koneksi))
+                {
+                    perintahDetail.Parameters.AddWithValue("@transactionId", transactionId);
+
+                    using (MySqlDataReader pembaca = perintahDetail.ExecuteReader())
+                    {
+                        while (pembaca.Read())
+                        {
+                            TransaksiDetail detail = new TransaksiDetail();
+                            detail.Id = pembaca.GetInt32("id");
+                            detail.TransactionId = pembaca.GetInt32("transaction_id");
+                            detail.ProductId = pembaca.GetInt32("product_id");
+                            detail.KodeItem = pembaca.GetString("kode_item");
+                            detail.NamaProduk = pembaca.GetString("nama_produk");
+                            detail.Tipe = pembaca.GetString("tipe");
+                            detail.Qty = pembaca.GetDecimal("qty");
+                            detail.HargaSatuan = pembaca.GetDecimal("harga_satuan");
+                            detail.HppSatuan = pembaca.GetDecimal("hpp_satuan");
+                            detail.Subtotal = pembaca.GetDecimal("subtotal");
+                            transaksi.Details.Add(detail);
+                        }
+                    }
+                }
+            }
+
+            return transaksi;
+        }
+
+        public Transaksi SimpanTransaksiBaru(
+            User pengguna,
+            PengaturanAplikasi pengaturan,
+            PermintaanTransaksi permintaan,
+            DateTime waktu)
+        {
+            int transactionId;
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            {
+                koneksi.Open();
+
+                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                {
+                    try
+                    {
+                        int? shiftId = AmbilShiftAktifId(koneksi, transaksi, pengguna.Id);
+
+                        if (pengaturan.EnableShift && !shiftId.HasValue)
+                        {
+                            throw new InvalidOperationException(
+                                "Anda belum membuka shift kasir. Silakan buka shift terlebih dahulu di menu Shift Kasir.");
+                        }
+
+                        if (permintaan.CustomerId.HasValue)
+                        {
+                            ValidasiPelangganAktif(koneksi, transaksi, permintaan.CustomerId.Value, permintaan.BranchId);
+                        }
+
+                        List<ItemKeranjang> itemGabungan = GabungkanItemDuplikat(permintaan.Items);
+                        List<ItemDiproses> daftarItemDiproses = new List<ItemDiproses>();
+                        decimal subtotal = 0m;
+                        bool adaItemServis = false;
+
+                        foreach (ItemKeranjang item in itemGabungan)
+                        {
+                            ProdukKasir produk = AmbilDanKunciProduk(koneksi, transaksi, item.ProductId);
+
+                            if (produk == null)
+                            {
+                                throw new InvalidOperationException("Produk dengan ID " + item.ProductId + " tidak ditemukan.");
+                            }
+
+                            if (!produk.IsActive)
+                            {
+                                throw new InvalidOperationException("Produk '" + produk.NamaProduk + "' sedang tidak aktif.");
+                            }
+
+                            if (produk.BranchId != permintaan.BranchId)
+                            {
+                                throw new InvalidOperationException(
+                                    "Produk '" + produk.NamaProduk + "' bukan milik cabang transaksi ini.");
+                            }
+
+                            List<ResepItem> resep = new List<ResepItem>();
+                            decimal hppSatuan = produk.HppManual;
+
+                            if (produk.Tipe == "fnb" && pengaturan.EnableRecipeBom)
+                            {
+                                resep = AmbilResepProduk(koneksi, transaksi, produk.Id);
+
+                                if (resep.Count > 0)
+                                {
+                                    decimal totalModal = 0m;
+
+                                    foreach (ResepItem bahan in resep)
+                                    {
+                                        totalModal += bahan.Takaran * bahan.HargaBeliSatuan;
+                                    }
+
+                                    hppSatuan = Math.Round(totalModal, 2, MidpointRounding.AwayFromZero);
+                                }
+                            }
+
+                            decimal detailSubtotal = Math.Round(item.Qty * produk.HargaJual, 2, MidpointRounding.AwayFromZero);
+                            subtotal += detailSubtotal;
+
+                            if (produk.Tipe == "service")
+                            {
+                                adaItemServis = true;
+                            }
+
+                            ItemDiproses diproses = new ItemDiproses();
+                            diproses.Produk = produk;
+                            diproses.Qty = item.Qty;
+                            diproses.HppSatuan = hppSatuan;
+                            diproses.Subtotal = detailSubtotal;
+                            diproses.Resep = resep;
+                            daftarItemDiproses.Add(diproses);
+                        }
+
+                        if (permintaan.Diskon < 0m || permintaan.Diskon > subtotal)
+                        {
+                            throw new InvalidOperationException("Diskon tidak boleh negatif atau melebihi subtotal.");
+                        }
+
+                        decimal dpp = subtotal - permintaan.Diskon;
+                        decimal pajak = Math.Round(dpp * permintaan.PersenPajak / 100m, 2, MidpointRounding.AwayFromZero);
+                        decimal totalAkhir = dpp + pajak;
+
+                        string statusNota;
+                        string tipeBayar;
+                        decimal uangBayar;
+                        decimal kembalian;
+
+                        if (permintaan.IsHold)
+                        {
+                            statusNota = "hold";
+                            tipeBayar = "cash";
+                            uangBayar = 0m;
+                            kembalian = 0m;
+                        }
+                        else
+                        {
+                            statusNota = "paid";
+                            tipeBayar = permintaan.TipeBayar;
+
+                            if (tipeBayar == "cash")
+                            {
+                                if (permintaan.UangBayar < totalAkhir)
+                                {
+                                    throw new InvalidOperationException("Uang bayar kurang dari total tagihan.");
+                                }
+
+                                uangBayar = permintaan.UangBayar;
+                                kembalian = uangBayar - totalAkhir;
+                            }
+                            else
+                            {
+                                uangBayar = totalAkhir;
+                                kembalian = 0m;
+                            }
+                        }
+
+                        string nomorNota = BuatNomorNotaBaru(koneksi, transaksi, permintaan.BranchId, waktu);
+
+                        transactionId = InsertHeaderTransaksi(
+                            koneksi,
+                            transaksi,
+                            nomorNota,
+                            permintaan.BranchId,
+                            pengguna.Id,
+                            permintaan.CustomerId,
+                            shiftId,
+                            waktu,
+                            subtotal,
+                            permintaan.Diskon,
+                            pajak,
+                            totalAkhir,
+                            uangBayar,
+                            kembalian,
+                            tipeBayar,
+                            statusNota,
+                            permintaan.LabelMejaPelanggan);
+
+                        foreach (ItemDiproses item in daftarItemDiproses)
+                        {
+                            InsertDetailTransaksi(koneksi, transaksi, transactionId, item);
+                            PotongStokItem(
+                                koneksi,
+                                transaksi,
+                                permintaan.BranchId,
+                                pengguna.Id,
+                                transactionId,
+                                nomorNota,
+                                waktu,
+                                pengaturan.EnableRecipeBom,
+                                item);
+                        }
+
+                        if (pengaturan.EnableService && adaItemServis)
+                        {
+                            string nomorAntrean = BuatNomorAntreanServis(koneksi, transaksi, permintaan.BranchId, waktu);
+                            InsertServiceJob(koneksi, transaksi, transactionId, permintaan.BranchId, nomorAntrean, waktu);
+                        }
+
+                        transaksi.Commit();
+                    }
+                    catch
+                    {
+                        CobaRollback(transaksi);
+                        throw;
+                    }
+                }
+            }
+
+            return AmbilDetailTransaksi(transactionId);
+        }
+
+        public Transaksi LunasiHold(
+            User pengguna,
+            PengaturanAplikasi pengaturan,
+            PermintaanPelunasanHold permintaan)
+        {
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            {
+                koneksi.Open();
+
+                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                {
+                    try
+                    {
+                        InfoHeaderHold header = AmbilDanKunciHeaderHold(koneksi, transaksi, permintaan.TransactionId);
+
+                        if (header == null)
+                        {
+                            throw new InvalidOperationException("Nota tidak ditemukan.");
+                        }
+
+                        if (header.Status != "hold")
+                        {
+                            throw new InvalidOperationException("Nota ini bukan berstatus hold sehingga tidak bisa dilunasi.");
+                        }
+
+                        if (pengguna.Role != "super_admin")
+                        {
+                            if (!pengguna.BranchId.HasValue || header.BranchId != pengguna.BranchId.Value)
+                            {
+                                throw new InvalidOperationException("Anda tidak memiliki akses melunasi nota cabang lain.");
+                            }
+                        }
+
+                        int? shiftId = AmbilShiftAktifId(koneksi, transaksi, pengguna.Id);
+
+                        if (pengaturan.EnableShift && !shiftId.HasValue)
+                        {
+                            throw new InvalidOperationException(
+                                "Anda belum membuka shift kasir. Silakan buka shift terlebih dahulu di menu Shift Kasir.");
+                        }
+
+                        if (permintaan.CustomerId.HasValue)
+                        {
+                            ValidasiPelangganAktif(koneksi, transaksi, permintaan.CustomerId.Value, header.BranchId);
+                        }
+
+                        if (permintaan.Diskon < 0m || permintaan.Diskon > header.Subtotal)
+                        {
+                            throw new InvalidOperationException("Diskon tidak boleh negatif atau melebihi subtotal.");
+                        }
+
+                        decimal dpp = header.Subtotal - permintaan.Diskon;
+                        decimal pajak = Math.Round(dpp * permintaan.PersenPajak / 100m, 2, MidpointRounding.AwayFromZero);
+                        decimal totalAkhir = dpp + pajak;
+
+                        decimal uangBayar;
+                        decimal kembalian;
+
+                        if (permintaan.TipeBayar == "cash")
+                        {
+                            if (permintaan.UangBayar < totalAkhir)
+                            {
+                                throw new InvalidOperationException("Uang bayar kurang dari total tagihan.");
+                            }
+
+                            uangBayar = permintaan.UangBayar;
+                            kembalian = uangBayar - totalAkhir;
+                        }
+                        else
+                        {
+                            uangBayar = totalAkhir;
+                            kembalian = 0m;
+                        }
+
+                        const string queryUpdate =
+                            "UPDATE transactions " +
+                            "SET status = 'paid', shift_id = @shiftId, customer_id = @customerId, " +
+                            "label_meja_pelanggan = @label, diskon = @diskon, pajak = @pajak, " +
+                            "total_akhir = @totalAkhir, tipe_bayar = @tipeBayar, " +
+                            "uang_bayar = @uangBayar, kembalian = @kembalian " +
+                            "WHERE id = @id AND status = 'hold'";
+
+                        using (MySqlCommand perintah = new MySqlCommand(queryUpdate, koneksi, transaksi))
+                        {
+                            perintah.Parameters.AddWithValue("@shiftId", shiftId.HasValue ? (object)shiftId.Value : DBNull.Value);
+                            perintah.Parameters.AddWithValue("@customerId", permintaan.CustomerId.HasValue ? (object)permintaan.CustomerId.Value : DBNull.Value);
+                            perintah.Parameters.AddWithValue("@label", NormalizeNullableText(permintaan.LabelMejaPelanggan));
+                            perintah.Parameters.AddWithValue("@diskon", permintaan.Diskon);
+                            perintah.Parameters.AddWithValue("@pajak", pajak);
+                            perintah.Parameters.AddWithValue("@totalAkhir", totalAkhir);
+                            perintah.Parameters.AddWithValue("@tipeBayar", permintaan.TipeBayar);
+                            perintah.Parameters.AddWithValue("@uangBayar", uangBayar);
+                            perintah.Parameters.AddWithValue("@kembalian", kembalian);
+                            perintah.Parameters.AddWithValue("@id", permintaan.TransactionId);
+                            perintah.ExecuteNonQuery();
+                        }
+
+                        transaksi.Commit();
+                    }
+                    catch
+                    {
+                        CobaRollback(transaksi);
+                        throw;
+                    }
+                }
+            }
+
+            return AmbilDetailTransaksi(permintaan.TransactionId);
+        }
+
+        public Transaksi VoidTransaksi(User pengguna, int transactionId, DateTime waktu)
+        {
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            {
+                koneksi.Open();
+
+                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                {
+                    try
+                    {
+                        InfoHeaderVoid header = AmbilDanKunciHeaderVoid(koneksi, transaksi, transactionId);
+
+                        if (header == null)
+                        {
+                            throw new InvalidOperationException("Nota tidak ditemukan.");
+                        }
+
+                        if (header.Status == "void")
+                        {
+                            throw new InvalidOperationException("Transaksi ini sudah berstatus void.");
+                        }
+
+                        if (pengguna.Role != "super_admin")
+                        {
+                            if (!pengguna.BranchId.HasValue || header.BranchId != pengguna.BranchId.Value)
+                            {
+                                throw new InvalidOperationException(
+                                    "Anda tidak memiliki akses untuk membatalkan transaksi cabang lain.");
+                            }
+                        }
+
+                        if (header.Status == "paid" && pengguna.Role == "cashier")
+                        {
+                            throw new InvalidOperationException(
+                                "Kasir tidak memiliki izin untuk membatalkan (void) nota yang sudah lunas. Hubungi Branch Manager atau Super Admin.");
+                        }
+
+                        List<MutasiKeluar> mutasiAsli = AmbilMutasiPenjualan(koneksi, transaksi, transactionId);
+
+                        foreach (MutasiKeluar mutasi in mutasiAsli)
+                        {
+                            KembalikanStokVoid(
+                                koneksi,
+                                transaksi,
+                                header.BranchId,
+                                pengguna.Id,
+                                transactionId,
+                                header.NomorNota,
+                                waktu,
+                                mutasi);
+                        }
+
+                        const string queryUpdate = "UPDATE transactions SET status = 'void' WHERE id = @id";
+
+                        using (MySqlCommand perintah = new MySqlCommand(queryUpdate, koneksi, transaksi))
+                        {
+                            perintah.Parameters.AddWithValue("@id", transactionId);
+                            perintah.ExecuteNonQuery();
+                        }
+
+                        transaksi.Commit();
+                    }
+                    catch
+                    {
+                        CobaRollback(transaksi);
+                        throw;
+                    }
+                }
+            }
+
+            return AmbilDetailTransaksi(transactionId);
+        }
+
+        private string BangunKlausaTipe(bool enableRetail, bool enableFnb, bool enableService)
+        {
+            List<string> daftarTipe = new List<string>();
+
+            if (enableRetail)
+            {
+                daftarTipe.Add("'retail'");
+            }
+
+            if (enableFnb)
+            {
+                daftarTipe.Add("'fnb'");
+            }
+
+            if (enableService)
+            {
+                daftarTipe.Add("'service'");
+            }
+
+            return string.Join(", ", daftarTipe.ToArray());
+        }
+
+        private Transaksi BacaHeaderTransaksi(MySqlDataReader pembaca)
+        {
+            Transaksi t = new Transaksi();
+            t.Id = pembaca.GetInt32("id");
+            t.NomorNota = pembaca.GetString("nomor_nota");
+            t.BranchId = pembaca.GetInt32("branch_id");
+            t.NamaCabang = pembaca.GetString("nama_cabang");
+            t.UserId = pembaca.GetInt32("user_id");
+            t.NamaKasir = pembaca.GetString("nama_lengkap");
+
+            int idxCustomer = pembaca.GetOrdinal("customer_id");
+            t.CustomerId = pembaca.IsDBNull(idxCustomer) ? (int?)null : pembaca.GetInt32(idxCustomer);
+
+            int idxNamaPelanggan = pembaca.GetOrdinal("nama_pelanggan");
+            t.NamaPelanggan = pembaca.IsDBNull(idxNamaPelanggan) ? "" : pembaca.GetString(idxNamaPelanggan);
+
+            int idxShift = pembaca.GetOrdinal("shift_id");
+            t.ShiftId = pembaca.IsDBNull(idxShift) ? (int?)null : pembaca.GetInt32(idxShift);
+
+            t.Waktu = pembaca.GetDateTime("waktu");
+            t.Subtotal = pembaca.GetDecimal("subtotal");
+            t.Diskon = pembaca.GetDecimal("diskon");
+            t.Pajak = pembaca.GetDecimal("pajak");
+            t.TotalAkhir = pembaca.GetDecimal("total_akhir");
+            t.UangBayar = pembaca.GetDecimal("uang_bayar");
+            t.Kembalian = pembaca.GetDecimal("kembalian");
+            t.TipeBayar = pembaca.GetString("tipe_bayar");
+            t.Status = pembaca.GetString("status");
+
+            int idxLabel = pembaca.GetOrdinal("label_meja_pelanggan");
+            t.LabelMejaPelanggan = pembaca.IsDBNull(idxLabel) ? "" : pembaca.GetString(idxLabel);
+
+            int idxAntrean = pembaca.GetOrdinal("nomor_antrean");
+            t.NomorAntreanServis = pembaca.IsDBNull(idxAntrean) ? "" : pembaca.GetString(idxAntrean);
+
+            return t;
+        }
+
+        private int? AmbilShiftAktifId(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
+        {
+            const string query =
+                "SELECT id FROM shifts " +
+                "WHERE user_id = @userId AND status = 'open' " +
+                "ORDER BY waktu_buka DESC LIMIT 1";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@userId", userId);
+                object hasil = perintah.ExecuteScalar();
+
+                if (hasil == null || hasil == DBNull.Value)
+                {
+                    return null;
+                }
+
+                return Convert.ToInt32(hasil);
+            }
+        }
+
+        private void ValidasiPelangganAktif(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int customerId,
+            int branchId)
+        {
+            const string query =
+                "SELECT COUNT(*) FROM customers " +
+                "WHERE id = @customerId AND branch_id = @branchId AND is_active = 1";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@customerId", customerId);
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                int jumlah = Convert.ToInt32(perintah.ExecuteScalar());
+
+                if (jumlah == 0)
+                {
+                    throw new InvalidOperationException(
+                        "Pelanggan yang dipilih tidak ditemukan atau tidak aktif di cabang ini.");
+                }
+            }
+        }
+
+        private List<ItemKeranjang> GabungkanItemDuplikat(List<ItemKeranjang> items)
+        {
+            List<ItemKeranjang> hasil = new List<ItemKeranjang>();
+            Dictionary<int, ItemKeranjang> indeks = new Dictionary<int, ItemKeranjang>();
+
+            foreach (ItemKeranjang item in items)
+            {
+                ItemKeranjang ada;
+                if (indeks.TryGetValue(item.ProductId, out ada))
+                {
+                    ada.Qty += item.Qty;
+                }
+                else
+                {
+                    ItemKeranjang salinan = new ItemKeranjang();
+                    salinan.ProductId = item.ProductId;
+                    salinan.KodeItem = item.KodeItem;
+                    salinan.NamaProduk = item.NamaProduk;
+                    salinan.Tipe = item.Tipe;
+                    salinan.Qty = item.Qty;
+                    salinan.HargaSatuan = item.HargaSatuan;
+                    salinan.Subtotal = item.Subtotal;
+                    indeks[item.ProductId] = salinan;
+                    hasil.Add(salinan);
+                }
+            }
+
+            return hasil;
+        }
+
+        private ProdukKasir AmbilDanKunciProduk(MySqlConnection koneksi, MySqlTransaction transaksi, int productId)
+        {
+            const string query =
+                "SELECT id, branch_id, kode_item, nama_produk, tipe, harga_jual, hpp_manual, stok, is_active " +
+                "FROM products " +
+                "WHERE id = @id " +
+                "FOR UPDATE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@id", productId);
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    if (!pembaca.Read())
+                    {
+                        return null;
+                    }
+
+                    ProdukKasir produk = new ProdukKasir();
+                    produk.Id = pembaca.GetInt32("id");
+                    produk.BranchId = pembaca.GetInt32("branch_id");
+                    produk.KodeItem = pembaca.GetString("kode_item");
+                    produk.NamaProduk = pembaca.GetString("nama_produk");
+                    produk.Tipe = pembaca.GetString("tipe");
+                    produk.HargaJual = pembaca.GetDecimal("harga_jual");
+                    produk.HppManual = pembaca.GetDecimal("hpp_manual");
+                    produk.Stok = pembaca.GetDecimal("stok");
+                    produk.IsActive = pembaca.GetBoolean("is_active");
+                    return produk;
+                }
+            }
+        }
+
+        private List<ResepItem> AmbilResepProduk(MySqlConnection koneksi, MySqlTransaction transaksi, int productId)
+        {
+            List<ResepItem> hasil = new List<ResepItem>();
+            const string query =
+                "SELECT pr.raw_material_id, rm.nama_bahan, pr.takaran, rm.harga_beli_satuan " +
+                "FROM product_recipes pr " +
+                "INNER JOIN raw_materials rm ON rm.id = pr.raw_material_id " +
+                "WHERE pr.product_id = @productId " +
+                "ORDER BY pr.id ASC";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@productId", productId);
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    while (pembaca.Read())
+                    {
+                        ResepItem item = new ResepItem();
+                        item.RawMaterialId = pembaca.GetInt32("raw_material_id");
+                        item.NamaBahan = pembaca.GetString("nama_bahan");
+                        item.Takaran = pembaca.GetDecimal("takaran");
+                        item.HargaBeliSatuan = pembaca.GetDecimal("harga_beli_satuan");
+                        hasil.Add(item);
+                    }
+                }
+            }
+
+            return hasil;
+        }
+
+        private string BuatNomorNotaBaru(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int branchId,
+            DateTime waktu)
+        {
+            string prefix = "INV-" + branchId.ToString("D2") + "-" + waktu.ToString("yyyyMMdd") + "-";
+            const string query =
+                "SELECT nomor_nota FROM transactions " +
+                "WHERE nomor_nota LIKE @prefix " +
+                "ORDER BY nomor_nota DESC LIMIT 1 FOR UPDATE";
+
+            int urut = 1;
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@prefix", prefix + "%");
+                object hasil = perintah.ExecuteScalar();
+
+                if (hasil != null && hasil != DBNull.Value)
+                {
+                    string terakhir = hasil.ToString();
+                    int posisiStrip = terakhir.LastIndexOf('-');
+
+                    if (posisiStrip >= 0 && posisiStrip < terakhir.Length - 1)
+                    {
+                        int angka;
+                        if (int.TryParse(terakhir.Substring(posisiStrip + 1), out angka))
+                        {
+                            urut = angka + 1;
+                        }
+                    }
+                }
+            }
+
+            return prefix + urut.ToString("D4");
+        }
+
+        private int InsertHeaderTransaksi(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            string nomorNota,
+            int branchId,
+            int userId,
+            int? customerId,
+            int? shiftId,
+            DateTime waktu,
+            decimal subtotal,
+            decimal diskon,
+            decimal pajak,
+            decimal totalAkhir,
+            decimal uangBayar,
+            decimal kembalian,
+            string tipeBayar,
+            string status,
+            string labelMejaPelanggan)
+        {
+            const string query =
+                "INSERT INTO transactions " +
+                "(nomor_nota, branch_id, user_id, customer_id, shift_id, waktu, subtotal, diskon, pajak, " +
+                "total_akhir, uang_bayar, kembalian, tipe_bayar, status, label_meja_pelanggan) " +
+                "VALUES " +
+                "(@nomorNota, @branchId, @userId, @customerId, @shiftId, @waktu, @subtotal, @diskon, @pajak, " +
+                "@totalAkhir, @uangBayar, @kembalian, @tipeBayar, @status, @label); " +
+                "SELECT LAST_INSERT_ID();";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@nomorNota", nomorNota);
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                perintah.Parameters.AddWithValue("@userId", userId);
+                perintah.Parameters.AddWithValue("@customerId", customerId.HasValue ? (object)customerId.Value : DBNull.Value);
+                perintah.Parameters.AddWithValue("@shiftId", shiftId.HasValue ? (object)shiftId.Value : DBNull.Value);
+                perintah.Parameters.AddWithValue("@waktu", waktu);
+                perintah.Parameters.AddWithValue("@subtotal", subtotal);
+                perintah.Parameters.AddWithValue("@diskon", diskon);
+                perintah.Parameters.AddWithValue("@pajak", pajak);
+                perintah.Parameters.AddWithValue("@totalAkhir", totalAkhir);
+                perintah.Parameters.AddWithValue("@uangBayar", uangBayar);
+                perintah.Parameters.AddWithValue("@kembalian", kembalian);
+                perintah.Parameters.AddWithValue("@tipeBayar", tipeBayar);
+                perintah.Parameters.AddWithValue("@status", status);
+                perintah.Parameters.AddWithValue("@label", NormalizeNullableText(labelMejaPelanggan));
+
+                return Convert.ToInt32(perintah.ExecuteScalar());
+            }
+        }
+
+        private void InsertDetailTransaksi(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int transactionId,
+            ItemDiproses item)
+        {
+            const string query =
+                "INSERT INTO transaction_details " +
+                "(transaction_id, product_id, qty, harga_satuan, hpp_satuan, subtotal) " +
+                "VALUES (@transactionId, @productId, @qty, @hargaSatuan, @hppSatuan, @subtotal)";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@transactionId", transactionId);
+                perintah.Parameters.AddWithValue("@productId", item.Produk.Id);
+                perintah.Parameters.AddWithValue("@qty", item.Qty);
+                perintah.Parameters.AddWithValue("@hargaSatuan", item.Produk.HargaJual);
+                perintah.Parameters.AddWithValue("@hppSatuan", item.HppSatuan);
+                perintah.Parameters.AddWithValue("@subtotal", item.Subtotal);
+                perintah.ExecuteNonQuery();
+            }
+        }
+
+        private void PotongStokItem(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int branchId,
+            int userId,
+            int transactionId,
+            string nomorNota,
+            DateTime waktu,
+            bool enableRecipeBom,
+            ItemDiproses item)
+        {
+            if (item.Produk.Tipe == "service")
+            {
+                return;
+            }
+
+            if (item.Produk.Tipe == "retail")
+            {
+                decimal stokSebelum = item.Produk.Stok;
+
+                if (stokSebelum < item.Qty)
+                {
+                    throw new InvalidOperationException(
+                        "Stok produk '" + item.Produk.NamaProduk + "' tidak mencukupi (tersedia: " +
+                        stokSebelum.ToString("N0") + ", diminta: " + item.Qty.ToString("N0") + ").");
+                }
+
+                decimal stokSesudah = stokSebelum - item.Qty;
+
+                const string queryUpdate = "UPDATE products SET stok = @stokSesudah WHERE id = @productId";
+
+                using (MySqlCommand perintah = new MySqlCommand(queryUpdate, koneksi, transaksi))
+                {
+                    perintah.Parameters.AddWithValue("@stokSesudah", stokSesudah);
+                    perintah.Parameters.AddWithValue("@productId", item.Produk.Id);
+                    perintah.ExecuteNonQuery();
+                }
+
+                InsertStockMovement(
+                    koneksi,
+                    transaksi,
+                    branchId,
+                    "product",
+                    item.Produk.Id,
+                    "out",
+                    item.Qty,
+                    stokSebelum,
+                    stokSesudah,
+                    "sale",
+                    transactionId,
+                    nomorNota,
+                    "Penjualan " + nomorNota,
+                    userId,
+                    waktu);
+
+                return;
+            }
+
+            if (item.Produk.Tipe == "fnb" && enableRecipeBom && item.Resep.Count > 0)
+            {
+                foreach (ResepItem bahan in item.Resep)
+                {
+                    decimal kebutuhan = Math.Round(bahan.Takaran * item.Qty, 2, MidpointRounding.AwayFromZero);
+
+                    if (kebutuhan <= 0m)
+                    {
+                        continue;
+                    }
+
+                    int branchMaterialId;
+                    decimal stokSebelum;
+                    bool ditemukan = AmbilDanKunciStokBahan(
+                        koneksi,
+                        transaksi,
+                        branchId,
+                        bahan.RawMaterialId,
+                        out branchMaterialId,
+                        out stokSebelum);
+
+                    if (!ditemukan || stokSebelum < kebutuhan)
+                    {
+                        throw new InvalidOperationException(
+                            "Stok bahan '" + bahan.NamaBahan + "' untuk menu '" + item.Produk.NamaProduk +
+                            "' tidak mencukupi (tersedia: " + stokSebelum.ToString("N2") +
+                            ", dibutuhkan: " + kebutuhan.ToString("N2") + ").");
+                    }
+
+                    decimal stokSesudah = stokSebelum - kebutuhan;
+
+                    const string queryUpdateBahan = "UPDATE branch_materials SET stok = @stokSesudah WHERE id = @bmId";
+
+                    using (MySqlCommand perintah = new MySqlCommand(queryUpdateBahan, koneksi, transaksi))
+                    {
+                        perintah.Parameters.AddWithValue("@stokSesudah", stokSesudah);
+                        perintah.Parameters.AddWithValue("@bmId", branchMaterialId);
+                        perintah.ExecuteNonQuery();
+                    }
+
+                    InsertStockMovement(
+                        koneksi,
+                        transaksi,
+                        branchId,
+                        "material",
+                        bahan.RawMaterialId,
+                        "out",
+                        kebutuhan,
+                        stokSebelum,
+                        stokSesudah,
+                        "sale",
+                        transactionId,
+                        nomorNota,
+                        "Penjualan " + item.Produk.NamaProduk + " (" + nomorNota + ")",
+                        userId,
+                        waktu);
+                }
+            }
+        }
+
+        private bool AmbilDanKunciStokBahan(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int branchId,
+            int rawMaterialId,
+            out int branchMaterialId,
+            out decimal stok)
+        {
+            branchMaterialId = 0;
+            stok = 0m;
+
+            const string query =
+                "SELECT id, stok FROM branch_materials " +
+                "WHERE branch_id = @branchId AND raw_material_id = @materialId " +
+                "FOR UPDATE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                perintah.Parameters.AddWithValue("@materialId", rawMaterialId);
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    if (!pembaca.Read())
+                    {
+                        return false;
+                    }
+
+                    branchMaterialId = pembaca.GetInt32("id");
+                    stok = pembaca.GetDecimal("stok");
+                    return true;
+                }
+            }
+        }
+
+        private string BuatNomorAntreanServis(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int branchId,
+            DateTime waktu)
+        {
+            const string query =
+                "SELECT nomor_antrean FROM service_jobs " +
+                "WHERE branch_id = @branchId AND DATE(tanggal_masuk) = DATE(@waktu) " +
+                "ORDER BY id DESC LIMIT 1 FOR UPDATE";
+
+            int urut = 1;
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                perintah.Parameters.AddWithValue("@waktu", waktu);
+                object hasil = perintah.ExecuteScalar();
+
+                if (hasil != null && hasil != DBNull.Value)
+                {
+                    string terakhir = hasil.ToString();
+
+                    if (terakhir.StartsWith("S-") && terakhir.Length > 2)
+                    {
+                        int angka;
+                        if (int.TryParse(terakhir.Substring(2), out angka))
+                        {
+                            urut = angka + 1;
+                        }
+                    }
+                }
+            }
+
+            return "S-" + urut.ToString("D3");
+        }
+
+        private void InsertServiceJob(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int transactionId,
+            int branchId,
+            string nomorAntrean,
+            DateTime tanggalMasuk)
+        {
+            const string query =
+                "INSERT INTO service_jobs " +
+                "(transaction_id, branch_id, nomor_antrean, status, teknisi_user_id, tanggal_masuk, tanggal_selesai, catatan) " +
+                "VALUES (@transactionId, @branchId, @nomorAntrean, 'antri', NULL, @tanggalMasuk, NULL, NULL)";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@transactionId", transactionId);
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                perintah.Parameters.AddWithValue("@nomorAntrean", nomorAntrean);
+                perintah.Parameters.AddWithValue("@tanggalMasuk", tanggalMasuk);
+                perintah.ExecuteNonQuery();
+            }
+        }
+
+        private InfoHeaderHold AmbilDanKunciHeaderHold(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int transactionId)
+        {
+            const string query =
+                "SELECT id, branch_id, subtotal, status " +
+                "FROM transactions WHERE id = @id FOR UPDATE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@id", transactionId);
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    if (!pembaca.Read())
+                    {
+                        return null;
+                    }
+
+                    InfoHeaderHold info = new InfoHeaderHold();
+                    info.Id = pembaca.GetInt32("id");
+                    info.BranchId = pembaca.GetInt32("branch_id");
+                    info.Subtotal = pembaca.GetDecimal("subtotal");
+                    info.Status = pembaca.GetString("status");
+                    return info;
+                }
+            }
+        }
+
+        private InfoHeaderVoid AmbilDanKunciHeaderVoid(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int transactionId)
+        {
+            const string query =
+                "SELECT id, nomor_nota, branch_id, status " +
+                "FROM transactions WHERE id = @id FOR UPDATE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@id", transactionId);
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    if (!pembaca.Read())
+                    {
+                        return null;
+                    }
+
+                    InfoHeaderVoid info = new InfoHeaderVoid();
+                    info.Id = pembaca.GetInt32("id");
+                    info.NomorNota = pembaca.GetString("nomor_nota");
+                    info.BranchId = pembaca.GetInt32("branch_id");
+                    info.Status = pembaca.GetString("status");
+                    return info;
+                }
+            }
+        }
+
+        private List<MutasiKeluar> AmbilMutasiPenjualan(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int transactionId)
+        {
+            List<MutasiKeluar> hasil = new List<MutasiKeluar>();
+            const string query =
+                "SELECT tipe_item, item_id, qty " +
+                "FROM stock_movements " +
+                "WHERE sumber = 'sale' AND ref_id = @transactionId AND arah = 'out' " +
+                "ORDER BY id ASC";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@transactionId", transactionId);
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    while (pembaca.Read())
+                    {
+                        MutasiKeluar m = new MutasiKeluar();
+                        m.TipeItem = pembaca.GetString("tipe_item");
+                        m.ItemId = pembaca.GetInt32("item_id");
+                        m.Qty = pembaca.GetDecimal("qty");
+                        hasil.Add(m);
+                    }
+                }
+            }
+
+            return hasil;
+        }
+
+        private void KembalikanStokVoid(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int branchId,
+            int userId,
+            int transactionId,
+            string nomorNota,
+            DateTime waktu,
+            MutasiKeluar mutasi)
+        {
+            if (mutasi.TipeItem == "product")
+            {
+                decimal? stokSebelum = AmbilDanKunciStokProduk(koneksi, transaksi, mutasi.ItemId);
+
+                if (!stokSebelum.HasValue)
+                {
+                    throw new InvalidOperationException(
+                        "Produk untuk pengembalian stok (ID " + mutasi.ItemId + ") tidak ditemukan.");
+                }
+
+                decimal stokSesudah = stokSebelum.Value + mutasi.Qty;
+
+                const string queryUpdate = "UPDATE products SET stok = @stokSesudah WHERE id = @productId";
+
+                using (MySqlCommand perintah = new MySqlCommand(queryUpdate, koneksi, transaksi))
+                {
+                    perintah.Parameters.AddWithValue("@stokSesudah", stokSesudah);
+                    perintah.Parameters.AddWithValue("@productId", mutasi.ItemId);
+                    perintah.ExecuteNonQuery();
+                }
+
+                InsertStockMovement(
+                    koneksi,
+                    transaksi,
+                    branchId,
+                    "product",
+                    mutasi.ItemId,
+                    "in",
+                    mutasi.Qty,
+                    stokSebelum.Value,
+                    stokSesudah,
+                    "void",
+                    transactionId,
+                    nomorNota,
+                    "Void transaksi " + nomorNota,
+                    userId,
+                    waktu);
+
+                return;
+            }
+
+            if (mutasi.TipeItem == "material")
+            {
+                int branchMaterialId;
+                decimal stokSebelum;
+                bool ditemukan = AmbilDanKunciStokBahan(
+                    koneksi,
+                    transaksi,
+                    branchId,
+                    mutasi.ItemId,
+                    out branchMaterialId,
+                    out stokSebelum);
+
+                if (!ditemukan)
+                {
+                    throw new InvalidOperationException(
+                        "Stok bahan cabang untuk pengembalian void (ID bahan " + mutasi.ItemId + ") tidak ditemukan.");
+                }
+
+                decimal stokSesudah = stokSebelum + mutasi.Qty;
+
+                const string queryUpdateBahan = "UPDATE branch_materials SET stok = @stokSesudah WHERE id = @bmId";
+
+                using (MySqlCommand perintah = new MySqlCommand(queryUpdateBahan, koneksi, transaksi))
+                {
+                    perintah.Parameters.AddWithValue("@stokSesudah", stokSesudah);
+                    perintah.Parameters.AddWithValue("@bmId", branchMaterialId);
+                    perintah.ExecuteNonQuery();
+                }
+
+                InsertStockMovement(
+                    koneksi,
+                    transaksi,
+                    branchId,
+                    "material",
+                    mutasi.ItemId,
+                    "in",
+                    mutasi.Qty,
+                    stokSebelum,
+                    stokSesudah,
+                    "void",
+                    transactionId,
+                    nomorNota,
+                    "Void transaksi " + nomorNota,
+                    userId,
+                    waktu);
+            }
+        }
+
+        private decimal? AmbilDanKunciStokProduk(MySqlConnection koneksi, MySqlTransaction transaksi, int productId)
+        {
+            const string query = "SELECT stok FROM products WHERE id = @id FOR UPDATE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@id", productId);
+                object hasil = perintah.ExecuteScalar();
+
+                if (hasil == null || hasil == DBNull.Value)
+                {
+                    return null;
+                }
+
+                return Convert.ToDecimal(hasil);
+            }
+        }
+
+        private void InsertStockMovement(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            int branchId,
+            string tipeItem,
+            int itemId,
+            string arah,
+            decimal qty,
+            decimal stokSebelum,
+            decimal stokSesudah,
+            string sumber,
+            int refId,
+            string nomorDokumen,
+            string keterangan,
+            int userId,
+            DateTime waktu)
+        {
+            const string query =
+                "INSERT INTO stock_movements " +
+                "(branch_id, tipe_item, item_id, arah, qty, stok_sebelum, stok_sesudah, " +
+                "sumber, ref_id, nomor_dokumen, keterangan, user_id, waktu) " +
+                "VALUES " +
+                "(@branchId, @tipeItem, @itemId, @arah, @qty, @stokSebelum, @stokSesudah, " +
+                "@sumber, @refId, @nomorDokumen, @keterangan, @userId, @waktu)";
+
+            string keteranganAman = string.IsNullOrEmpty(keterangan)
+                ? string.Empty
+                : (keterangan.Length > 255 ? keterangan.Substring(0, 255) : keterangan);
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                perintah.Parameters.AddWithValue("@tipeItem", tipeItem);
+                perintah.Parameters.AddWithValue("@itemId", itemId);
+                perintah.Parameters.AddWithValue("@arah", arah);
+                perintah.Parameters.AddWithValue("@qty", qty);
+                perintah.Parameters.AddWithValue("@stokSebelum", stokSebelum);
+                perintah.Parameters.AddWithValue("@stokSesudah", stokSesudah);
+                perintah.Parameters.AddWithValue("@sumber", sumber);
+                perintah.Parameters.AddWithValue("@refId", refId);
+                perintah.Parameters.AddWithValue("@nomorDokumen", nomorDokumen);
+                perintah.Parameters.AddWithValue("@keterangan", keteranganAman);
+                perintah.Parameters.AddWithValue("@userId", userId);
+                perintah.Parameters.AddWithValue("@waktu", waktu);
+                perintah.ExecuteNonQuery();
+            }
+        }
+
+        private object NormalizeNullableText(string teks)
+        {
+            if (string.IsNullOrWhiteSpace(teks))
+            {
+                return DBNull.Value;
+            }
+
+            return teks.Trim();
+        }
+
+        private void CobaRollback(MySqlTransaction transaksi)
+        {
+            try
+            {
+                transaksi.Rollback();
+            }
+            catch (MySqlException)
+            {
+                // Abaikan error rollback sekunder agar exception asli tetap diteruskan.
+            }
+            catch (InvalidOperationException)
+            {
+                // Transaksi sudah selesai atau koneksi terputus.
+            }
+        }
+    }
+}
