@@ -302,6 +302,13 @@ namespace OmniPos.Forms
                 return beranda;
             }
 
+            if (kunci == "shift")
+            {
+                UcShift shift = new UcShift();
+                shift.AturData(pengguna, pengaturan);
+                return shift;
+            }
+
             // Modul lain belum memiliki UserControl; shell menampilkan halaman sementara.
             UcSegeraHadir segeraHadir = new UcSegeraHadir();
             segeraHadir.AturJudul(judul);
