@@ -306,6 +306,16 @@ namespace OmniPos.Forms
                     NamaPeran(pengguna.Role) + " - " + pengaturan.NamaCabang,
                     AmbilModulAktif());
                 return beranda;
+            } else if(kunci == "laporan")
+            {
+                UcLaporan laporan = new UcLaporan();
+                laporan.AturData(pengguna, pengaturan);
+                return laporan;
+            } else if (kunci == "dashboard")
+            {
+                UcDashboard dashboard = new UcDashboard();
+                dashboard.AturData(pengguna, pengaturan);
+                return dashboard;
             }
 
             if (kunci == "stok-masuk" || kunci == "stok-opname" ||

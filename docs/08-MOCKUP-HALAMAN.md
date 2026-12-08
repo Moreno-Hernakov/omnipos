@@ -907,7 +907,7 @@ Struktur band FastReport yang menghasilkan tata letak ini. Nama band mengikuti `
 | 18/11/2026 | TRF-20261118-0001 | Kopi Arabika |       |    300 | 2.000 | transfer_out | manager1 |
 | 17/11/2026 | OPN-20261117-0001 | Kopi Arabika |       |    120 | 2.300 | opname       | admin    |
 +------------+-------------------+--------------+-------+--------+-------+--------------+----------+
-| Total masuk 5.000   Total keluar 1.320   Saldo akhir 6.100                                       |
+| Total masuk 5.000   Total keluar 1.320                                                         |
 +--------------------------------------------------------------------------------------------------+
 |                                                                                 Halaman 1 dari 1 |
 ```

@@ -91,6 +91,11 @@ namespace InventoryChecks
         {
             return new List<TestCase>
             {
+                C("integration", "onboarding-once-and-rollback", IntegrationChecks.Onboarding),
+                C("integration", "onboarding-concurrent-wizards", IntegrationChecks.OnboardingRace),
+                C("integration", "settings-users-and-access", IntegrationChecks.Settings),
+                C("integration", "reports-totals-filters-pdf", IntegrationChecks.Reports),
+                C("integration", "collaborator-ui-journey", IntegrationChecks.UiJourney),
                 C("migration", "fresh-plan-apply-rerun", MigrationChecks.FreshPlanApplyRerun),
                 C("migration", "preserves-all-tables", MigrationChecks.PreservesTables),
                 C("migration", "rejects-partial-schema", MigrationChecks.RejectsPartialSchema),

@@ -58,6 +58,12 @@
     <Compile Include="Forms\MainForm.Designer.cs">
       <DependentUpon>MainForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\OnboardingWizardForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\OnboardingWizardForm.Designer.cs">
+      <DependentUpon>OnboardingWizardForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="Controls\UcBeranda.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -121,6 +127,22 @@
     <Compile Include="Models\DataOnboarding.cs" />
     <Compile Include="Models\PengaturanToko.cs" />
     <Compile Include="Models\Cabang.cs" />
+    <Compile Include="Controls\UcLaporan.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcLaporan.Designer.cs">
+      <DependentUpon>UcLaporan.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcDashboard.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcDashboard.Designer.cs">
+      <DependentUpon>UcDashboard.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Models\LaporanFilter.cs" />
+    <Compile Include="Models\LaporanHasil.cs" />
+    <Compile Include="Models\ProdukTerlaris.cs" />
+    <Compile Include="Models\TokoInfo.cs" />
     <Compile Include="Repositories\KoneksiDB.cs" />
     <Compile Include="Repositories\KategoriRepository.cs" />
     <Compile Include="Repositories\ProdukRepository.cs" />
@@ -150,6 +172,14 @@
     <Compile Include="Services\OnboardingService.cs" />
     <Compile Include="Services\CabangService.cs" />
     <Compile Include="Services\PenggunaService.cs" />
+    <Compile Include="Repositories\ReportRepository.cs" />
+    <Compile Include="Services\ReportService.cs" />
+    <Compile Include="Reports\Laporan.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Reports\*.frx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />

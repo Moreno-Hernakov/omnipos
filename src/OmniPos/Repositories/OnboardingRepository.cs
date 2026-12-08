@@ -33,6 +33,19 @@ namespace OmniPos.Repositories
                 {
                     try
                     {
+                        const string cekOnboarding =
+                            "SELECT setting_value FROM app_config WHERE setting_key = 'is_onboarded' FOR UPDATE";
+                        using (MySqlCommand perintah = new MySqlCommand(cekOnboarding, koneksi, transaksi))
+                        {
+                            object nilai = perintah.ExecuteScalar();
+                            if (nilai == null || nilai == DBNull.Value || nilai.ToString() != "0")
+                            {
+                                throw new InvalidOperationException(
+                                    "Toko sudah atau sedang disiapkan. Muat ulang aplikasi sebelum mencoba lagi.");
+                            }
+                        }
+
+                        // Kunci baris onboarding sampai commit agar sesi pertama saja dapat menyimpan.
                         SimpanKonfigurasi(koneksi, transaksi, "business_name", data.NamaUsaha.Trim());
                         SimpanKonfigurasi(koneksi, transaksi, "business_address", data.AlamatUsaha.Trim());
                         SimpanKonfigurasi(koneksi, transaksi, "business_phone", data.TeleponUsaha.Trim());

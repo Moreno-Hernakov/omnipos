@@ -66,6 +66,10 @@ namespace OmniPos.Services
                 berhasil.Pesan = "Penyiapan toko berhasil.";
                 return berhasil;
             }
+            catch (InvalidOperationException ex)
+            {
+                return Gagal(ex.Message);
+            }
             catch (MySqlException ex)
             {
                 Debug.WriteLine("Onboarding gagal: " + ex.Message);
