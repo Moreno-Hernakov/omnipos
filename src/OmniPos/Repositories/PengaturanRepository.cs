@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MySql.Data.MySqlClient;
 
@@ -30,6 +31,50 @@ namespace OmniPos.Repositories
             }
 
             return hasil;
+        }
+
+        // Menyimpan beberapa kunci sekaligus dalam satu transaksi agar profil toko tidak setengah berubah.
+        public void SimpanNilai(Dictionary<string, string> nilai)
+        {
+            const string query =
+                "INSERT INTO app_config (setting_key, setting_value) VALUES (@kunci, @nilai) " +
+                "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)";
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            {
+                koneksi.Open();
+
+                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                {
+                    try
+                    {
+                        foreach (KeyValuePair<string, string> item in nilai)
+                        {
+                            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+                            {
+                                perintah.Parameters.AddWithValue("@kunci", item.Key);
+                                perintah.Parameters.AddWithValue("@nilai", item.Value);
+                                perintah.ExecuteNonQuery();
+                            }
+                        }
+
+                        transaksi.Commit();
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            transaksi.Rollback();
+                        }
+                        catch (MySqlException)
+                        {
+                            // Rollback gagal tidak boleh menutupi error asli.
+                        }
+
+                        throw;
+                    }
+                }
+            }
         }
 
         public string AmbilNamaCabang(int branchId)

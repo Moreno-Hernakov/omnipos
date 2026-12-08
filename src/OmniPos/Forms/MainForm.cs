@@ -338,6 +338,22 @@ namespace OmniPos.Forms
                 return resepBom;
             }
 
+            if (kunci == "pengaturan-toko")
+            {
+                UcPengaturanToko toko = new UcPengaturanToko();
+                toko.PenggunaLogin = pengguna;
+                toko.MuatData();
+                return toko;
+            }
+
+            if (kunci == "pengaturan-pengguna")
+            {
+                UcPengaturanPengguna dataPengguna = new UcPengaturanPengguna();
+                dataPengguna.PenggunaLogin = pengguna;
+                dataPengguna.MuatData();
+                return dataPengguna;
+            }
+
             // Modul lain belum memiliki UserControl; shell menampilkan halaman sementara.
             UcSegeraHadir segeraHadir = new UcSegeraHadir();
             segeraHadir.AturJudul(judul);
