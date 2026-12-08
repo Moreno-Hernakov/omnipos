@@ -53,6 +53,10 @@ namespace OmniPos.Controls
         private System.Windows.Forms.Button buttonSimpan;
         private System.Windows.Forms.Button buttonNonaktifkan;
         private System.Windows.Forms.Label labelPesanProduk;
+        private System.Windows.Forms.Panel panelKatalog;
+        private System.Windows.Forms.Label labelKatalog;
+        private System.Windows.Forms.ComboBox comboBoxKatalog;
+        private System.Windows.Forms.Button buttonKelolaKatalog;
 
         protected override void Dispose(bool disposing)
         {
@@ -117,6 +121,10 @@ namespace OmniPos.Controls
             this.buttonBaru = new System.Windows.Forms.Button();
             this.tabPageKategori = new System.Windows.Forms.TabPage();
             this.ucKategori = new OmniPos.Controls.UcKategori();
+            this.panelKatalog = new System.Windows.Forms.Panel();
+            this.labelKatalog = new System.Windows.Forms.Label();
+            this.comboBoxKatalog = new System.Windows.Forms.ComboBox();
+            this.buttonKelolaKatalog = new System.Windows.Forms.Button();
             this.panelCabang.SuspendLayout();
             this.tabControlMaster.SuspendLayout();
             this.tabPageProduk.SuspendLayout();
@@ -374,12 +382,13 @@ namespace OmniPos.Controls
             // 
             this.panelDetailProduk.BackColor = System.Drawing.Color.White;
             this.panelDetailProduk.Controls.Add(this.tableLayoutDetailProduk);
+            this.panelDetailProduk.Controls.Add(this.panelKatalog);
             this.panelDetailProduk.Controls.Add(this.panelTombolProduk);
             this.panelDetailProduk.Dock = System.Windows.Forms.DockStyle.Bottom;
             this.panelDetailProduk.Location = new System.Drawing.Point(8, 335);
             this.panelDetailProduk.Name = "panelDetailProduk";
             this.panelDetailProduk.Padding = new System.Windows.Forms.Padding(16, 12, 16, 12);
-            this.panelDetailProduk.Size = new System.Drawing.Size(936, 228);
+            this.panelDetailProduk.Size = new System.Drawing.Size(936, 276);
             this.panelDetailProduk.TabIndex = 2;
             // 
             // tableLayoutDetailProduk
@@ -405,6 +414,23 @@ namespace OmniPos.Controls
             this.tableLayoutDetailProduk.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 25F));
             this.tableLayoutDetailProduk.Size = new System.Drawing.Size(904, 160);
             this.tableLayoutDetailProduk.TabIndex = 0;
+            this.panelKatalog.Dock = System.Windows.Forms.DockStyle.Top;
+            this.panelKatalog.Height = 48;
+            this.panelKatalog.Controls.Add(this.labelKatalog);
+            this.panelKatalog.Controls.Add(this.comboBoxKatalog);
+            this.panelKatalog.Controls.Add(this.buttonKelolaKatalog);
+            this.labelKatalog.Text = "Identitas retail";
+            this.labelKatalog.Location = new System.Drawing.Point(0, 5);
+            this.labelKatalog.Size = new System.Drawing.Size(110, 30);
+            this.comboBoxKatalog.Name = "comboBoxKatalog";
+            this.comboBoxKatalog.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
+            this.comboBoxKatalog.Location = new System.Drawing.Point(120, 4);
+            this.comboBoxKatalog.Size = new System.Drawing.Size(470, 25);
+            this.buttonKelolaKatalog.Name = "buttonKelolaKatalog";
+            this.buttonKelolaKatalog.Text = "Kelola katalog";
+            this.buttonKelolaKatalog.Location = new System.Drawing.Point(600, 2);
+            this.buttonKelolaKatalog.Size = new System.Drawing.Size(130, 30);
+            this.buttonKelolaKatalog.Click += new System.EventHandler(this.buttonKelolaKatalog_Click);
             // 
             // panelFieldKode
             // 

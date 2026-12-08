@@ -8,6 +8,17 @@ namespace InventoryChecks
 {
     internal static class TransferChecks
     {
+        public static void RejectDifferentRetailItem()
+        {
+            int id = Send(Api.TransferSatuProduk(1m));
+            Check.Sama(10,Db.Bulat("SELECT tujuan_product_id FROM stock_transfer_details WHERE transfer_id=@id",Db.P("@id",id)),"target resolved by identity");
+            Db.Exec("UPDATE stock_transfer_details SET tujuan_product_id=11 WHERE transfer_id=@id",Db.P("@id",id));
+            AssertFinalRejected(id,true,"different physical item rejected even with active target");
+            Check.Benar(Api.Service().BatalkanTransfer(Api.Bm1(),1,id).Berhasil,"invalid target can cancel");
+            Check.Sama(10m,Db.SaldoProduk(1),"origin recovered");
+            Check.Sama(4m,Db.SaldoProduk(11),"different target untouched");
+        }
+
         public static void SendReceive()
         {
             User asal = Api.Bm1();
@@ -129,18 +140,15 @@ namespace InventoryChecks
             User bm = Api.Bm1();
             InventoryService svc = Api.Service();
 
-            HasilInventaris invalidTarget = svc.KirimTransfer(bm, Api.Mode(bm.BranchId),
-                Api.TransferSatuProduk(1, 2, 1, 20, 1m));
-            Check.Gagal(invalidTarget.Berhasil, "produk target cabang lain harus ditolak");
-            Check.Sama(10m, Db.SaldoProduk(1), "saldo asal setelah target invalid");
-            Check.Sama(0, Db.Jumlah("SELECT COUNT(*) FROM stock_transfers"), "header tidak dibuat target invalid");
-            Check.Sama(0, Db.Jumlah("SELECT COUNT(*) FROM stock_movements"), "ledger tidak ditulis target invalid");
+            Db.Exec("UPDATE products SET is_active=0 WHERE id=10");
+            RejectDraft(Api.TransferSatuProduk(1m),"inactive automatic target rejected");
+            Db.Exec("UPDATE products SET is_active=1 WHERE id=10");
 
             PermintaanTransfer banyak = new PermintaanTransfer();
             banyak.CabangAsalId = 1;
             banyak.CabangTujuanId = 2;
-            banyak.Detail.Add(Api.Baris("product", 1, 10, 2m));
-            banyak.Detail.Add(Api.Baris("material", 1, null, 2m));
+            banyak.Detail.Add(Api.Baris("product", 1, 2m));
+            banyak.Detail.Add(Api.Baris("material", 1, 2m));
             HasilInventaris kurang = svc.KirimTransfer(bm, Api.Mode(bm.BranchId), banyak);
             Check.Gagal(kurang.Berhasil, "baris yang kurang stok harus menolak seluruh transfer");
             Check.Sama(10m, Db.SaldoProduk(1), "produk tidak terpotong saat baris lain gagal");
@@ -149,30 +157,23 @@ namespace InventoryChecks
             Check.Sama(0, Db.Jumlah("SELECT COUNT(*) FROM stock_movements"), "ledger tidak dibuat saat gagal");
         }
 
-        public static void AggregatesMultipleSourcesToOneDestination()
+        public static void DistinctSourcesKeepDistinctTargets()
         {
-            PermintaanTransfer p = Api.TransferSatuProduk(2m);
-            p.Detail.Add(Api.Baris("product", 2, 10, 3m));
-            decimal harga = Db.Angka("SELECT harga_jual FROM products WHERE id=10");
-            decimal hpp = Db.Hpp(10);
-            int id = Send(p);
-            Check.Sama(8m, Db.SaldoProduk(1), "sumber pertama dikurangi");
-            Check.Sama(7m, Db.SaldoProduk(2), "sumber kedua dikurangi");
-            Check.Sama(2, Db.JumlahLedgerRef("transfer_out", id), "ledger per sumber");
-            Check.Benar(Api.Service().TerimaTransfer(Api.Bm2(), 2, id).Berhasil, "terima agregat");
-            Check.Sama(9m, Db.SaldoProduk(10), "target menerima jumlah kedua sumber");
-            Check.Sama(1, Db.JumlahLedgerRef("transfer_in", id), "satu ledger target agregat");
-            AssertLedger("transfer_in", 2, "product", 10, id, 5m, 4m, 9m);
-            Check.Sama(harga, Db.Angka("SELECT harga_jual FROM products WHERE id=10"), "harga target tetap");
-            Check.Sama(hpp, Db.Hpp(10), "HPP target tetap");
+            PermintaanTransfer p=Api.TransferSatuProduk(2m);
+            p.Detail.Add(Api.Baris("product",2,3m));
+            int id=Send(p);
+            Check.Benar(Api.Service().TerimaTransfer(Api.Bm2(),2,id).Berhasil,"distinct products received");
+            Check.Sama(6m,Db.SaldoProduk(10),"first item only receives its own quantity");
+            Check.Sama(7m,Db.SaldoProduk(11),"different item receives separate quantity");
+            Check.Sama(2,Db.JumlahLedgerRef("transfer_in",id),"separate target ledger");
         }
 
         public static void NormalizesDuplicateSources()
         {
             PermintaanTransfer p = Api.TransferSatuProduk(2m);
-            p.Detail.Add(Api.Baris("product", 1, 10, 3m));
-            p.Detail.Add(Api.Baris("material", 1, null, 0.30m));
-            p.Detail.Add(Api.Baris("material", 1, null, 0.40m));
+            p.Detail.Add(Api.Baris("product", 1, 3m));
+            p.Detail.Add(Api.Baris("material", 1, 0.30m));
+            p.Detail.Add(Api.Baris("material", 1, 0.40m));
             int id = Send(p);
             Check.Sama(2, Db.Jumlah("SELECT COUNT(*) FROM stock_transfer_details WHERE transfer_id=@id", Db.P("@id", id)), "detail sumber dinormalisasi");
             Check.Sama(5m, Db.Angka("SELECT qty FROM stock_transfer_details WHERE transfer_id=@id AND tipe_item='product'", Db.P("@id", id)), "qty produk gabungan");
@@ -184,27 +185,18 @@ namespace InventoryChecks
             AssertLedger("transfer_out", 1, "material", 1, id, 0.70m, 1.20m, 0.50m);
         }
 
-        public static void RejectsConflictingDuplicateMapping()
+        public static void RejectsInvalidDraft()
         {
-            PermintaanTransfer p = Api.TransferSatuProduk(1m);
-            p.Detail.Add(Api.Baris("product", 1, 11, 1m));
-            RejectDraft(p, "sumber sama dengan mapping berbeda");
-            p = Api.TransferSatuProduk(1m);
-            p.Detail[0].ProdukTujuanId = null;
-            RejectDraft(p, "produk tanpa target");
-            p = MaterialDraft(0.20m);
-            p.Detail[0].ProdukTujuanId = 10;
-            RejectDraft(p, "bahan dengan target produk");
-            RejectDraft(Api.TransferSatuProduk(1, 1, 1, 2, 1m), "cabang sama");
-            RejectDraft(Api.TransferSatuProduk(1, 2, 1, 34, 1m), "target nonaktif");
-            RejectDraft(Api.TransferSatuProduk(1.5m), "qty retail pecahan");
-            RejectDraft(MaterialDraft(0.001m), "qty bahan lebih dua desimal");
-            RejectDraft(Api.TransferSatuProduk(0m), "qty nol");
-            RejectDraft(Api.TransferSatuProduk(-1m), "qty negatif");
-            RejectDraft(Api.TransferSatuProduk(1, 2, 1, 10, 99999999m), "qty gabungan melampaui saldo");
-            p = Api.TransferSatuProduk(99999999m);
-            p.Detail.Add(Api.Baris("product", 1, 10, 1m));
-            RejectDraft(p, "qty duplikat melampaui batas");
+            RejectDraft(Api.TransferSatuProduk(1,1,1,1m),"same branch");
+            RejectDraft(Api.TransferSatuProduk(1,2,10,1m),"source from another branch");
+            RejectDraft(Api.TransferSatuProduk(1.5m),"fractional retail");
+            RejectDraft(MaterialDraft(0.001m),"material precision");
+            RejectDraft(Api.TransferSatuProduk(0m),"zero");
+            RejectDraft(Api.TransferSatuProduk(-1m),"negative");
+            RejectDraft(Api.TransferSatuProduk(99999999m),"insufficient balance");
+            PermintaanTransfer p=Api.TransferSatuProduk(99999999m);
+            p.Detail.Add(Api.Baris("product",1,1m));
+            RejectDraft(p,"aggregate overflow");
         }
 
         public static void MaterialTargetWithoutBalance()
@@ -361,13 +353,13 @@ namespace InventoryChecks
         {
             PermintaanTransfer p = new PermintaanTransfer { CabangAsalId = 1, CabangTujuanId = 2 };
 
-            p.Detail.Add(Api.Baris("material", 1, null, qty));
+            p.Detail.Add(Api.Baris("material", 1, qty));
             return p;
         }
         public static void RejectsChangedSourceIdentity()
         {
             int id = Send(Api.TransferSatuProduk(3m));
-            Db.Exec("UPDATE products SET branch_id=2 WHERE id=1");
+            Db.Exec("UPDATE products SET branch_id=3,catalog_product_id=NULL WHERE id=1");
             AssertFinalRejected(id, true, "cabang sumber berubah");
             AssertFinalRejected(id, false, "cabang sumber berubah saat batal");
             Check.Sama(7m, Db.SaldoProduk(1), "saldo tidak berubah saat identitas sumber berubah");

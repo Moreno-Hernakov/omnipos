@@ -219,6 +219,9 @@ namespace OmniPos.Services
                         if ((produk.Tipe == "retail" && !konteks.EnableRetail) ||
                             (produk.Tipe == "fnb" && !konteks.EnableFnb))
                             throw new InvalidOperationException("Modul produk ini tidak aktif.");
+                        new ProductCatalogService().ValidasiPengaitan(koneksi, transaksi,
+                            konteks.Pengguna, produk.BranchId, produk.Id == 0 ? (int?)null : produk.Id,
+                            produk.KatalogId, produk.Tipe);
                         Produk lama = null;
                         if (produk.Id != 0)
                         {

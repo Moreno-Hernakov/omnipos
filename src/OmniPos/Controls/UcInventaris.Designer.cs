@@ -84,7 +84,7 @@ namespace OmniPos.Controls
         private System.Windows.Forms.Label labelSatuanTransfer;
         private System.Windows.Forms.Label labelStokAsalTransfer;
         private System.Windows.Forms.Label labelProdukTujuanTransfer;
-        private System.Windows.Forms.ComboBox comboBoxProdukTujuanTransfer;
+        private System.Windows.Forms.Label labelBarangTujuanTransfer;
         private System.Windows.Forms.Label labelProdukTujuanInfo;
         private System.Windows.Forms.Label labelQtyTransfer;
         private System.Windows.Forms.NumericUpDown numericUpDownQtyTransfer;
@@ -119,6 +119,7 @@ namespace OmniPos.Controls
         private System.Windows.Forms.Button buttonTerimaTransfer;
         private System.Windows.Forms.Button buttonBatalkanTransfer;
         private System.Windows.Forms.Label labelPetunjukTransfer;
+        private System.Windows.Forms.Button buttonMuatUlangTransfer;
         private System.Windows.Forms.TabPage tabPageMutasi;
         private System.Windows.Forms.DataGridView dataGridViewMutasi;
         private System.Windows.Forms.DataGridViewTextBoxColumn kolomMutasiWaktu;
@@ -263,7 +264,7 @@ namespace OmniPos.Controls
             this.labelSatuanTransfer = new System.Windows.Forms.Label();
             this.labelStokAsalTransfer = new System.Windows.Forms.Label();
             this.labelProdukTujuanTransfer = new System.Windows.Forms.Label();
-            this.comboBoxProdukTujuanTransfer = new System.Windows.Forms.ComboBox();
+            this.labelBarangTujuanTransfer = new System.Windows.Forms.Label();
             this.labelProdukTujuanInfo = new System.Windows.Forms.Label();
             this.labelQtyTransfer = new System.Windows.Forms.Label();
             this.numericUpDownQtyTransfer = new System.Windows.Forms.NumericUpDown();
@@ -298,6 +299,7 @@ namespace OmniPos.Controls
             this.buttonTerimaTransfer = new System.Windows.Forms.Button();
             this.buttonBatalkanTransfer = new System.Windows.Forms.Button();
             this.labelPetunjukTransfer = new System.Windows.Forms.Label();
+            this.buttonMuatUlangTransfer = new System.Windows.Forms.Button();
             this.tabPageMutasi = new System.Windows.Forms.TabPage();
             this.dataGridViewMutasi = new System.Windows.Forms.DataGridView();
             this.kolomMutasiWaktu = new System.Windows.Forms.DataGridViewTextBoxColumn();
@@ -1265,25 +1267,22 @@ namespace OmniPos.Controls
             this.labelProdukTujuanTransfer.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.labelProdukTujuanTransfer.UseCompatibleTextRendering = true;
             // 
-            // comboBoxProdukTujuanTransfer
-            // 
-            this.comboBoxProdukTujuanTransfer.DropDownStyle = System.Windows.Forms.ComboBoxStyle.DropDownList;
-            this.comboBoxProdukTujuanTransfer.IntegralHeight = false;
-            this.comboBoxProdukTujuanTransfer.Location = new System.Drawing.Point(110, 155);
-            this.comboBoxProdukTujuanTransfer.MaxDropDownItems = 12;
-            this.comboBoxProdukTujuanTransfer.Name = "comboBoxProdukTujuanTransfer";
-            this.comboBoxProdukTujuanTransfer.Size = new System.Drawing.Size(260, 23);
-            this.comboBoxProdukTujuanTransfer.TabIndex = 12;
-            this.comboBoxProdukTujuanTransfer.SelectedIndexChanged += new System.EventHandler(this.comboBoxProdukTujuanTransfer_SelectedIndexChanged);
+            // labelBarangTujuanTransfer
+            //
+            this.labelBarangTujuanTransfer.Location = new System.Drawing.Point(110, 153);
+            this.labelBarangTujuanTransfer.Name = "labelBarangTujuanTransfer";
+            this.labelBarangTujuanTransfer.Size = new System.Drawing.Size(340, 32);
+            this.labelBarangTujuanTransfer.Text = "Belum tersedia";
+            this.labelBarangTujuanTransfer.AutoEllipsis = true;
             // 
             // labelProdukTujuanInfo
             // 
             this.labelProdukTujuanInfo.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(116)))), ((int)(((byte)(139)))));
-            this.labelProdukTujuanInfo.Location = new System.Drawing.Point(380, 158);
+            this.labelProdukTujuanInfo.Location = new System.Drawing.Point(460, 150);
             this.labelProdukTujuanInfo.Name = "labelProdukTujuanInfo";
-            this.labelProdukTujuanInfo.Size = new System.Drawing.Size(320, 16);
+            this.labelProdukTujuanInfo.Size = new System.Drawing.Size(300, 38);
             this.labelProdukTujuanInfo.TabIndex = 13;
-            this.labelProdukTujuanInfo.Text = "Pilih produk retail tujuan untuk barang retail.";
+            this.labelProdukTujuanInfo.Text = "Barang yang sama harus terdaftar di cabang penerima.";
             this.labelProdukTujuanInfo.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.labelProdukTujuanInfo.UseCompatibleTextRendering = true;
             // 
@@ -1400,7 +1399,7 @@ namespace OmniPos.Controls
             // 
             this.kolomDraftAsal.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
             this.kolomDraftAsal.DataPropertyName = "NamaItemAsal";
-            this.kolomDraftAsal.HeaderText = "Item asal";
+            this.kolomDraftAsal.HeaderText = "Barang dikirim";
             this.kolomDraftAsal.MinimumWidth = 50;
             this.kolomDraftAsal.Name = "kolomDraftAsal";
             this.kolomDraftAsal.ReadOnly = true;
@@ -1411,7 +1410,7 @@ namespace OmniPos.Controls
             // 
             this.kolomDraftTujuan.AutoSizeMode = System.Windows.Forms.DataGridViewAutoSizeColumnMode.None;
             this.kolomDraftTujuan.DataPropertyName = "NamaProdukTujuan";
-            this.kolomDraftTujuan.HeaderText = "Produk tujuan";
+            this.kolomDraftTujuan.HeaderText = "Barang di penerima";
             this.kolomDraftTujuan.MinimumWidth = 50;
             this.kolomDraftTujuan.Name = "kolomDraftTujuan";
             this.kolomDraftTujuan.ReadOnly = true;
@@ -1425,7 +1424,7 @@ namespace OmniPos.Controls
             datagridviewcellstyle14.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleRight;
             datagridviewcellstyle14.Format = "#,##0.##";
             this.kolomDraftQty.DefaultCellStyle = datagridviewcellstyle14;
-            this.kolomDraftQty.HeaderText = "Qty";
+            this.kolomDraftQty.HeaderText = "Jumlah";
             this.kolomDraftQty.MinimumWidth = 50;
             this.kolomDraftQty.Name = "kolomDraftQty";
             this.kolomDraftQty.ReadOnly = true;
@@ -1486,7 +1485,7 @@ namespace OmniPos.Controls
             this.groupBoxBuatTransfer.Controls.Add(this.labelSatuanTransfer);
             this.groupBoxBuatTransfer.Controls.Add(this.labelStokAsalTransfer);
             this.groupBoxBuatTransfer.Controls.Add(this.labelProdukTujuanTransfer);
-            this.groupBoxBuatTransfer.Controls.Add(this.comboBoxProdukTujuanTransfer);
+            this.groupBoxBuatTransfer.Controls.Add(this.labelBarangTujuanTransfer);
             this.groupBoxBuatTransfer.Controls.Add(this.labelProdukTujuanInfo);
             this.groupBoxBuatTransfer.Controls.Add(this.labelQtyTransfer);
             this.groupBoxBuatTransfer.Controls.Add(this.numericUpDownQtyTransfer);
@@ -1843,18 +1842,37 @@ namespace OmniPos.Controls
             this.buttonBatalkanTransfer.UseVisualStyleBackColor = false;
             this.buttonBatalkanTransfer.Click += new System.EventHandler(this.buttonBatalkanTransfer_Click);
             // 
+            // buttonMuatUlangTransfer
+            // 
+            this.buttonMuatUlangTransfer.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(241)))), ((int)(((byte)(245)))), ((int)(((byte)(249)))));
+            this.buttonMuatUlangTransfer.Cursor = System.Windows.Forms.Cursors.Hand;
+            this.buttonMuatUlangTransfer.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(226)))), ((int)(((byte)(232)))), ((int)(((byte)(240)))));
+            this.buttonMuatUlangTransfer.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(226)))), ((int)(((byte)(232)))), ((int)(((byte)(240)))));
+            this.buttonMuatUlangTransfer.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.buttonMuatUlangTransfer.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(30)))), ((int)(((byte)(41)))), ((int)(((byte)(59)))));
+            this.buttonMuatUlangTransfer.Location = new System.Drawing.Point(324, 4);
+            this.buttonMuatUlangTransfer.Name = "buttonMuatUlangTransfer";
+            this.buttonMuatUlangTransfer.Size = new System.Drawing.Size(130, 36);
+            this.buttonMuatUlangTransfer.TabIndex = 2;
+            this.buttonMuatUlangTransfer.Text = "Muat ulang";
+            this.buttonMuatUlangTransfer.UseCompatibleTextRendering = true;
+            this.buttonMuatUlangTransfer.UseMnemonic = false;
+            this.buttonMuatUlangTransfer.UseVisualStyleBackColor = false;
+            this.buttonMuatUlangTransfer.Click += new System.EventHandler(this.buttonMuatUlangTransfer_Click);
+            // 
             // labelPetunjukTransfer
             // 
             this.labelPetunjukTransfer.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(100)))), ((int)(((byte)(116)))), ((int)(((byte)(139)))));
-            this.labelPetunjukTransfer.Location = new System.Drawing.Point(330, 12);
+            this.labelPetunjukTransfer.Location = new System.Drawing.Point(470, 12);
             this.labelPetunjukTransfer.Name = "labelPetunjukTransfer";
-            this.labelPetunjukTransfer.Size = new System.Drawing.Size(540, 16);
+            this.labelPetunjukTransfer.Size = new System.Drawing.Size(400, 16);
             this.labelPetunjukTransfer.TabIndex = 2;
             this.labelPetunjukTransfer.Text = "Pilih transfer pending pada daftar untuk melihat rincian.";
             this.labelPetunjukTransfer.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.labelPetunjukTransfer.UseCompatibleTextRendering = true;
             this.panelAksiTransfer.Controls.Add(this.buttonTerimaTransfer);
             this.panelAksiTransfer.Controls.Add(this.buttonBatalkanTransfer);
+            this.panelAksiTransfer.Controls.Add(this.buttonMuatUlangTransfer);
             this.panelAksiTransfer.Controls.Add(this.labelPetunjukTransfer);
             this.panelAksiTransfer.Location = new System.Drawing.Point(0, 850);
             this.panelAksiTransfer.Name = "panelAksiTransfer";

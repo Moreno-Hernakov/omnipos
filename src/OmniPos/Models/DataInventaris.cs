@@ -23,6 +23,7 @@ namespace OmniPos.Models
         public decimal? StokMinimum { get; set; }
         public decimal? HargaBeli { get; set; }
         public bool IsActive { get; set; }
+        public int? KatalogId { get; set; }
     }
 
     public class BarisTransferStok
@@ -33,6 +34,9 @@ namespace OmniPos.Models
         public decimal Qty { get; set; }
         public string NamaItemAsal { get; set; }
         public string NamaProdukTujuan { get; set; }
+        public int? KatalogId { get; set; }
+        public string SkuKatalog { get; set; }
+        public bool IdentitasTerverifikasi { get; set; }
     }
 
     public class TransferStok
@@ -77,11 +81,11 @@ namespace OmniPos.Models
     {
         public int CabangAsalId { get; set; }
         public int CabangTujuanId { get; set; }
-        public List<BarisTransferStok> Detail { get; set; }
+        public List<BarisKirimTransfer> Detail { get; set; }
 
         public PermintaanTransfer()
         {
-            Detail = new List<BarisTransferStok>();
+            Detail = new List<BarisKirimTransfer>();
         }
     }
 

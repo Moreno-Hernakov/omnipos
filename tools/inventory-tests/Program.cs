@@ -21,6 +21,7 @@ namespace InventoryChecks
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Parse(args);
+            if(args.Length > 0 && args[0] == "--catalog-worker") return ProductCatalogChecks.Worker(args);
             if (args.Length > 0 && args[0] == "--master-worker")
                 return MasterIntegrationChecks.Worker(args);
             if (args.Length > 0 && args[0] == "--stock-price-worker")
@@ -50,7 +51,7 @@ namespace InventoryChecks
 
                 try
                 {
-                    if (test.Group != "migration") PrepareAppDatabase();
+                    if (test.Group != "migration" && test.Group != "migration-catalog") PrepareAppDatabase();
                     if (test.Group == "ui")
                     {
                         using (DialogPlan fallback = new DialogPlan())
@@ -105,6 +106,28 @@ namespace InventoryChecks
                 C("migration", "foreign-key-rejects-invalid-target", MigrationChecks.ForeignKeyRejectsInvalidTarget),
                 C("migration", "restricted-user-alter-failure", MigrationChecks.RestrictedUserAlterFails),
                 C("migration", "inactive-existing-target-apply", MigrationChecks.InactiveExistingTargetApplyIsValid),
+                C("catalog", "catalog-create-authorize-normalize", ProductCatalogChecks.CreateAndAuthorize),
+                C("catalog", "catalog-master-association", ProductCatalogChecks.MasterAssociation),
+                C("catalog", "catalog-used-identity-protected", ProductCatalogChecks.UsedIdentityProtected),
+                C("catalog", "catalog-missing-inactive-stale-matrix", ProductCatalogChecks.TransferMatrix),
+                C("catalog", "catalog-snapshot-legacy-mismatch", ProductCatalogChecks.SnapshotAndLegacy),
+                C("catalog", "catalog-branch-duplicate-race", ProductCatalogChecks.DuplicateRace),
+                C("catalog", "catalog-master-transfer-race", ProductCatalogChecks.MasterTransferRace),
+                C("migration-catalog", "catalog-migration-preview", CatalogMigrationChecks.Preview),
+                C("migration-catalog", "catalog-migration-apply-preserves-data", CatalogMigrationChecks.ApplyPreserves),
+                C("migration-catalog", "catalog-migration-rerun", CatalogMigrationChecks.Rerun),
+                C("migration-catalog", "catalog-migration-pending", CatalogMigrationChecks.PendingMapping),
+                C("migration-catalog", "catalog-migration-csv-rejections", CatalogMigrationChecks.CsvRejections),
+                C("migration-catalog", "catalog-migration-partial", CatalogMigrationChecks.PartialSchema),
+                C("migration-catalog", "catalog-migration-ddl-privilege-failure", CatalogMigrationChecks.DdlPrivilegeFailure),
+                C("migration-catalog", "catalog-migration-null-final-history", CatalogMigrationChecks.LegacyFinalNull),
+                C("catalog", "catalog-seed-new-install-rerun", ProductCatalogChecks.SeedCatalogRerun),
+                C("catalog", "legacy-catalog-definition-protected", ProductCatalogChecks.LegacyCatalogDefinition),
+                C("migration-catalog", "pending-material-missing-rejected", CatalogMigrationChecks.MissingPendingMaterial),
+                C("migration-catalog", "pending-retail-ledger-integer", CatalogMigrationChecks.FractionalPendingLedger),
+                C("migration-catalog", "catalog-fk-schema-update-exact", CatalogMigrationChecks.ForeignSchemaConstraint),
+                C("ui", "catalog-editor-preserves-selection", UiChecks.CatalogEditorSelection),
+                C("ui", "catalog-master-automatic-target-journey", UiChecks.CatalogIdentityJourney),
                 C("master", "hpp-midpoint-preview-save", MasterIntegrationChecks.Midpoint),
                 C("master", "master-stock-preserved", MasterIntegrationChecks.StockPreserved),
                 C("master", "hpp-master-stale", MasterIntegrationChecks.StaleHpp),
@@ -125,14 +148,15 @@ namespace InventoryChecks
                 C("stock", "authorization-and-flags", StockChecks.Authorization),
                 C("stock", "numeric-text-price-boundaries", StockChecks.NumericTextPriceBoundaries),
                 C("stock", "opname-matrix-stale-bom-overflow", StockChecks.OpnameMatrixAndStaleBom),
+                C("transfer", "reject-different-retail-item", TransferChecks.RejectDifferentRetailItem),
                 C("transfer", "send-receive-state-ledger", TransferChecks.SendReceive),
                 C("transfer", "cancel-restores-origin", TransferChecks.CancelRestores),
                 C("transfer", "validates-target-and-insufficient-stock", TransferChecks.ValidationAtomicity),
                 C("transfer", "cancel-invalid-destination", TransferChecks.CancelRestoresWhenDestinationInvalid),
                 C("transfer", "two-process-stock-race", ProcessChecks.ConcurrentRace),
-                C("transfer", "aggregate-target-balance", TransferChecks.AggregatesMultipleSourcesToOneDestination),
+                C("transfer", "distinct-items-distinct-targets", TransferChecks.DistinctSourcesKeepDistinctTargets),
                 C("transfer", "normalize-duplicate-source", TransferChecks.NormalizesDuplicateSources),
-                C("transfer", "reject-conflicting-mapping", TransferChecks.RejectsConflictingDuplicateMapping),
+                C("transfer", "reject-invalid-draft", TransferChecks.RejectsInvalidDraft),
                 C("transfer", "create-material-target-balance", TransferChecks.MaterialTargetWithoutBalance),
                 C("transfer", "terminal-repeat-rejection", TransferChecks.FinalRepeatRejected),
                 C("transfer", "receive-cancel-overflow", TransferChecks.OverflowReceiveCancel),

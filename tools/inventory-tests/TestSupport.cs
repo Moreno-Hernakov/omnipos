@@ -276,6 +276,11 @@ namespace InventoryChecks
             ImportFile(Ctx.SchemaNew);
         }
 
+        public static void LoadT22()
+        {
+            DropDatabase();
+            ImportFile(Path.Combine(Ctx.RootDir,"tools","inventory-tests","fixtures","schema-t22-before-catalog.sql"));
+        }
         public static decimal SaldoProduk(int id)
         {
             return Angka("SELECT stok FROM products WHERE id=@id", P("@id", id));
@@ -396,9 +401,16 @@ namespace InventoryChecks
 
     internal static class Fixture
     {
+        public static void ResetT22() { Db.Batch(FixtureSql); }
+
         public static void Reset()
         {
-            Db.Batch(FixtureSql);
+            ResetT22();
+            Db.Exec("DELETE FROM product_catalog");
+            Db.Exec("INSERT INTO product_catalog(id,sku,nama_barang) VALUES(101,'AIR-600','Air Mineral 600 ml')," +
+                "(102,'OTHER-PCS','Barang Lain'),(103,'OFF-SOURCE','Sumber nonaktif'),(104,'OFF-TARGET','Tujuan nonaktif')");
+            Db.Exec("UPDATE products SET catalog_product_id=CASE id WHEN 1 THEN 101 WHEN 10 THEN 101 WHEN 20 THEN 101 " +
+                "WHEN 2 THEN 102 WHEN 11 THEN 102 WHEN 32 THEN 103 WHEN 34 THEN 104 END WHERE tipe='retail'");
         }
 
         private const string FixtureSql = @"
@@ -554,30 +566,22 @@ INSERT INTO customers (id,branch_id,nama,no_telp,email,poin,is_active) VALUES
             return p;
         }
 
-        public static BarisTransferStok Baris(string tipe, int asal, int? target, decimal qty)
+        public static BarisKirimTransfer Baris(string tipe, int asal, decimal qty)
         {
-            BarisTransferStok b = new BarisTransferStok();
-            b.TipeItem = tipe;
-            b.ItemAsalId = asal;
-            b.ProdukTujuanId = target;
-            b.Qty = qty;
-            return b;
+            return new BarisKirimTransfer { TipeItem=tipe,ItemAsalId=asal,Qty=qty };
         }
 
         public static PermintaanTransfer TransferSatuProduk(decimal qty)
         {
-            return TransferSatuProduk(1, 2, 1, 10, qty);
+            return TransferSatuProduk(1,2,1,qty);
         }
 
-        public static PermintaanTransfer TransferSatuProduk(int asal, int tujuan, int item, int target, decimal qty)
+        public static PermintaanTransfer TransferSatuProduk(int asal,int tujuan,int item,decimal qty)
         {
-            PermintaanTransfer p = new PermintaanTransfer();
-            p.CabangAsalId = asal;
-            p.CabangTujuanId = tujuan;
-            p.Detail.Add(Baris("product", item, target, qty));
+            PermintaanTransfer p=new PermintaanTransfer { CabangAsalId=asal,CabangTujuanId=tujuan };
+            p.Detail.Add(Baris("product",item,qty));
             return p;
         }
-
         public static void SetFlag(string key, string value)
         {
             Db.Exec("UPDATE app_config SET setting_value=@v WHERE setting_key=@k", Db.P("@v", value), Db.P("@k", key));

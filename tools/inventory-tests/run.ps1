@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('migration', 'master', 'stock', 'transfer', 'history', 'ui', 'all')]
+    [ValidateSet('migration', 'migration-catalog', 'catalog', 'master', 'stock', 'transfer', 'history', 'ui', 'all')]
     [string] $Group = 'all',
     [string] $Case,
     [string] $EngineRoot = 'C:\Users\Reno\AppData\Local\omnipos-db\mariadb-11.4.5-winx64',

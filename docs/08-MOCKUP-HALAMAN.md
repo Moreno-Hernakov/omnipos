@@ -712,7 +712,7 @@ Pemilih Cabang sama di semua halaman; hanya konten untuk menu sidebar yang aktif
 
 ### 10.3 Halaman Transfer Stok
 
-Cabang header adalah konteks operasional; asal read-only mengikutinya. Produk tujuan dipilih eksplisit dari retail aktif cabang tujuan, tanpa auto-clone/pencocokan kode. Branch Manager hanya mendapat metadata tujuan untuk mapping, bukan akses saldo/riwayatnya. Aturan di `06` §5.4; upgrade schema T-22 tetap pada database v1.
+Cabang header adalah konteks operasional; asal read-only mengikutinya. Barang tujuan tampil read-only berdasarkan SKU katalog global yang sama, tanpa auto-clone atau pencocokan nama/kode lokal. Branch Manager hanya mendapat metadata tujuan, bukan saldo/riwayatnya. Aturan di `06` §5.4; upgrade identitas002 terpisah dari schema T-22/001.
 
 ```text
 +- UcInventaris - Transfer Stok -------------------------------------------------------------------+
@@ -722,8 +722,8 @@ Cabang header adalah konteks operasional; asal read-only mengikutinya. Produk tu
 | | Dari cabang     Pusat (HQ) (mengikuti header, read-only)                                  |     |
 | | Ke cabang       [ Cabang Darmo              v]                                           |     |
 | | Tipe item       (o) Produk   ( ) Bahan baku                                              |     |
-| | Item asal       [ Roti Tawar                v]  Qty [ 6    ^v]                           |     |
-| | Produk tujuan   [ Roti Tawar Darmo          v]  [ Tambah ] [ Hapus Baris ]               |     |
+| | Item asal       [ Air Mineral 600 ml        v]  Qty [ 6    ^v]                           |     |
+| | Barang penerima [ AIR-600 — Air Mineral 600 ml ] [ Tambah ] [ Hapus Baris ]                |     |
 | |                                                                                          |     |
 | | +----------+----------------------+--------+-----------------------------------------+   |     |
 | | | Tipe     | Item asal            |    Qty | Produk tujuan                           |   |     |
@@ -749,8 +749,8 @@ Cabang header adalah konteks operasional; asal read-only mengikutinya. Produk tu
 
 - Kirim membuat pending + transfer_out, tujuan belum berubah. Terima hanya pada konteks tujuan; Batalkan hanya pada konteks asal. Keduanya menampilkan detail dan meminta konfirmasi sebelum submit.
 - Completed/cancelled terminal; disable tombol tidak menggantikan lock/status bersyarat service. Pembatalan memulihkan stok asal dari mutasi kirim melalui transfer_cancel, tidak memakai void penjualan.
-- Ganti tujuan/cabang dengan draft meminta konfirmasi lalu mengosongkan draft/mapping. Cabang sama dan qty melebihi stok ditolak. Bahan memakai identitas global dan tidak memilih produk tujuan.
-- Daftar masuk/keluar berhalaman 100 baris; nomor baru mengikuti `06` §5.4. Histori final tanpa mapping menampilkan tujuan tidak tercatat, bukan target rekaan.
+- Ganti tujuan/cabang dengan draft meminta konfirmasi lalu mengosongkan draft/pratinjau. Cabang sama dan qty melebihi stok ditolak. Bahan memakai identitas global raw_materials, tanpa katalog retail.
+- Daftar masuk/keluar berhalaman100baris; histori final snapshotNULL menampilkan identitas barang belum terverifikasi, tanpa target/identitas rekaan. Master produk memuat pemilih katalog retail dan tombol Kelola Katalog khusus SA.
 
 ### 10.4 Halaman Riwayat Mutasi (kartu stok)
 

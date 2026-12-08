@@ -178,3 +178,11 @@ Catatan:
 | `nonaktif` | `kasir123` | cashier | Pusat (HQ) | `is_active = 0`, login harus ditolak. |
 
 Password disimpan sebagai hash SHA-256 di kolom `users.password_hash`.
+
+## Upgrade identitas transfer (002)
+
+Instalasi baru memakai schema17tabel dan seed katalog eksplisit. Database existing jangan di-setup/seed ulang: setelah migration001 lengkap, gunakan `migrations/002_product_catalog.ps1` default preview, parameter `-ConfigPath`, `-MappingCsv`.
+
+CSV wajib header `product_id,sku,nama_barang`; SKU yang sama menyatakan barang fisik sama (merek/varian/ukuran/satuan pcs), bukan pencocokan nama otomatis. Produk yang belum dipetakan tetap NULL dan tidak dapat dikirim. Daftarkan barang yang sama di cabang lain lewat master; tidak ada auto-clone.
+
+Sebelum `-Apply -BackupPath <backup.sql>`, tutup semua writer dan uji restore backup ke salinan. File nonkosong hanya pemeriksaan keberadaan, bukan bukti restore. Preview menolak pending salah identitas/ledger dan schema parsial. Pending buruk dibatalkan lewat build recovery sebelum schema002; jangan mengubah pasangan detail lama. DDL implicit commit tidak dapat di-rollback penuh; hentikan cutover dan pulihkan lewat operator bila parsial. Build baru dan schema baru harus diterapkan bersama; binary lama tidak boleh dipakai sesudah cutover. Migrasi tidak otomatis dijalankan saat aplikasi dibuka.

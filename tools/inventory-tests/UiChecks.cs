@@ -362,6 +362,68 @@ namespace InventoryChecks
             }
         }
 
+        public static void CatalogIdentityJourney()
+        {
+            foreach (User actor in new[] { Api.Admin(), Api.Login("bm3","manager123") })
+            using (Form host=Host())
+            using (UcMasterProduk page=new UcMasterProduk())
+            {
+                host.Controls.Add(page);page.Dock=DockStyle.Fill;host.Show();page.AturData(actor,Api.Mode(actor.BranchId));
+                ComboBox cabang=Ui.Wajib<ComboBox>(page,"comboBoxCabang");cabang.SelectedValue=3;
+                Ui.Klik(Ui.Wajib<Button>(page,"buttonBaru"));
+                Ui.Wajib<TextBox>(page,"textBoxKode").Text="CAT-UI-"+actor.Id;
+                Ui.Wajib<TextBox>(page,"textBoxNama").Text="Barang seidentitas cabang tiga";
+                Ui.Wajib<ComboBox>(page,"comboBoxTipe").SelectedItem="retail";
+                Ui.Wajib<ComboBox>(page,"comboBoxKatalog").SelectedValue=102;
+                Ui.Klik(Ui.Wajib<Button>(page,"buttonSimpan"));
+                if(actor.Role=="super_admin")Check.Sama(1,Db.Jumlah("SELECT COUNT(*) FROM products WHERE branch_id=3 AND catalog_product_id=102"),"SA registers same item in branch via UI");
+                else Check.Sama(1,Db.Jumlah("SELECT COUNT(*) FROM products WHERE branch_id=3 AND catalog_product_id=102"),"BM duplicate does not create another identity");
+                Ui.SimpanGambar(host,Path.Combine(Ctx.ArtifactDir,"catalog-master-"+actor.Role+".png"));
+            }
+            Db.Exec("UPDATE products SET catalog_product_id=NULL WHERE branch_id=3 AND catalog_product_id=102");
+            using(Form host=Host())
+            using(UcInventaris page=new UcInventaris())
+            {
+                host.Controls.Add(page);page.Dock=DockStyle.Fill;host.Show();page.AturData(Api.Bm1(),Api.Mode(1));page.PilihTab("stok-transfer");
+                Ui.Wajib<ComboBox>(page,"comboBoxTujuanTransfer").SelectedValue=3;
+                SelectItem(Ui.Wajib<ComboBox>(page,"comboBoxItemTransfer"),2);
+                Check.Benar(!Ui.Wajib<Button>(page,"buttonTambahTransfer").Enabled,"no target blocks adding draft");
+                Check.Mengandung(Ui.Wajib<Label>(page,"labelProdukTujuanInfo").Text,"master","missing target explains master dependency");
+                Check.Sama(0,Db.Jumlah("SELECT COUNT(*) FROM stock_transfers"),"missing target no header");
+                SelectItem(Ui.Wajib<ComboBox>(page,"comboBoxItemTransfer"),1);
+                Check.Benar(Ui.Wajib<Button>(page,"buttonTambahTransfer").Enabled,"valid automatic target enables draft");
+                Check.Mengandung(Ui.Wajib<Label>(page,"labelBarangTujuanTransfer").Text,"AIR-600","new selection correct identity");
+                Ui.SimpanGambar(host,Path.Combine(Ctx.ArtifactDir,"catalog-automatic-target.png"));
+            }
+            using(KatalogForm dialog=new KatalogForm())
+            {
+                dialog.Pengguna=Api.Admin();dialog.CabangId=1;dialog.Show();Ui.Pump(40);
+                Ui.Klik(Ui.Wajib<Button>(dialog,"buttonBaru"));
+                Ui.Wajib<TextBox>(dialog,"textBoxSku").Text="UI-IDENTITY";
+                Ui.Wajib<TextBox>(dialog,"textBoxNama").Text="Barang UI merek/varian 250 ml";
+                Ui.Klik(Ui.Wajib<Button>(dialog,"buttonSimpan"));
+                Check.Sama(1,Db.Jumlah("SELECT COUNT(*) FROM product_catalog WHERE sku='UI-IDENTITY'"),"catalog editor creates explicit identity");
+                Ui.SimpanGambar(dialog,Path.Combine(Ctx.ArtifactDir,"catalog-editor.png"));
+            }
+        }
+        public static void CatalogEditorSelection()
+        {
+            using(KatalogForm form=new KatalogForm())
+            {
+                form.Pengguna=Api.Admin();form.CabangId=1;form.Show();Ui.Pump(40);
+                DataGridView grid=Ui.Wajib<DataGridView>(form,"gridKatalog");
+                foreach(DataGridViewRow row in grid.Rows)
+                    if(((ProdukKatalog)row.DataBoundItem).Id==102){grid.CurrentCell=row.Cells[0];row.Selected=true;break;}
+                Ui.Wajib<TextBox>(form,"textBoxNama").Text="Barang kedua edited";
+                Ui.Klik(Ui.Wajib<Button>(form,"buttonSimpan"));
+                Check.Sama("OTHER-PCS",Ui.Wajib<TextBox>(form,"textBoxSku").Text,"saved identity remains selected");
+                Ui.Wajib<TextBox>(form,"textBoxNama").Text="Barang kedua edited twice";
+                Ui.Klik(Ui.Wajib<Button>(form,"buttonSimpan"));
+                Check.Sama("Barang kedua edited twice",Db.Teks("SELECT nama_barang FROM product_catalog WHERE id=102"),"second save targets same catalog");
+                Check.Sama("Air Mineral 600 ml",Db.Teks("SELECT nama_barang FROM product_catalog WHERE id=101"),"first row untouched");
+            }
+        }
+
         private static void SelectMasterRow(DataGridView grid,int id)
         {
             grid.ClearSelection();
@@ -459,6 +521,25 @@ namespace InventoryChecks
                     !Ui.Wajib<Button>(inv, "buttonBatalkanTransfer").Enabled,
                     "transfer cancelled tidak dapat difinalisasi ulang di UI");
 
+                // Regresi: ganti cabang bolak-balik tidak boleh menghapus transfer terpilih dan rinciannya.
+                Ui.Wajib<ComboBox>(inv, "comboBoxCabang").SelectedValue = 2;
+                Ui.Pump(80);
+                SelectTransferThroughUi(inv, cancelledId);
+                Check.Sama(cancelledId, SelectedTransferId(inv), "transfer terpilih tercatat di cabang tujuan");
+                DataGridView detailGrid = Ui.Wajib<DataGridView>(inv, "dataGridViewDetailTransfer");
+                Check.Sama(1, detailGrid.Rows.Count, "rincian tampil pada cabang tujuan");
+                Ui.Wajib<ComboBox>(inv, "comboBoxCabang").SelectedValue = 1;
+                Ui.Pump(80);
+                Check.Sama(cancelledId, SelectedTransferId(inv),
+                    "ganti cabang kembali mempertahankan transfer terpilih");
+                Check.Sama(1, detailGrid.Rows.Count, "ganti cabang kembali tetap menampilkan rincian");
+                Check.Benar(Ui.Wajib<Button>(inv, "buttonMuatUlangTransfer").Enabled,
+                    "tombol muat ulang aktif pada cabang asal");
+                Ui.Klik(Ui.Wajib<Button>(inv, "buttonMuatUlangTransfer"));
+                Ui.Pump(50);
+                Check.Sama(cancelledId, SelectedTransferId(inv), "muat ulang mempertahankan pilihan");
+                Check.Sama(1, detailGrid.Rows.Count, "muat ulang mengembalikan rincian");
+
                 Ui.Klik(Ui.MenuButton(form, "stok-mutasi"));
                 inv = CurrentInventory(form);
                 Ui.Wajib<ComboBox>(inv, "comboBoxTipeMutasi").SelectedIndex = 1;
@@ -488,12 +569,23 @@ namespace InventoryChecks
         {
             Ui.Wajib<ComboBox>(inv, "comboBoxTujuanTransfer").SelectedValue = 2;
             SelectItem(Ui.Wajib<ComboBox>(inv, "comboBoxItemTransfer"), 1);
-            Ui.Wajib<ComboBox>(inv, "comboBoxProdukTujuanTransfer").SelectedValue = 10;
+            Check.Mengandung(Ui.Wajib<Label>(inv, "labelBarangTujuanTransfer").Text,"AIR-600","automatic target identity");
             Ui.Wajib<NumericUpDown>(inv, "numericUpDownQtyTransfer").Value = qty;
             Ui.Klik(Ui.Wajib<Button>(inv, "buttonTambahTransfer"));
             dialogs.HarapYa("Konfirmasi Kirim Transfer");
             dialogs.HarapOk("Transfer Stok");
             Ui.Klik(Ui.Wajib<Button>(inv, "buttonKirimTransfer"));
+        }
+
+        private static int SelectedTransferId(UcInventaris inv)
+        {
+            DataGridView grid = Ui.Wajib<DataGridView>(inv, "dataGridViewTransfer");
+            if (grid.SelectedRows.Count == 0)
+            {
+                return 0;
+            }
+            System.Data.DataRowView data = grid.SelectedRows[0].DataBoundItem as System.Data.DataRowView;
+            return data == null ? 0 : Convert.ToInt32(data["id"]);
         }
 
         private static void SelectTransferThroughUi(UcInventaris inv, int id)

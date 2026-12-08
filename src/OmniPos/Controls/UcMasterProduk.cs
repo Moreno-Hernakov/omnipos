@@ -34,6 +34,8 @@ namespace OmniPos.Controls
             try
             {
                 MuatCabang();
+                MuatKatalog(null);
+                buttonKelolaKatalog.Visible = pengguna != null && pengguna.Role == "super_admin";
                 MuatKategoriDropdown();
 
                 if (comboBoxFilterTipe.Items.Count > 0)
@@ -278,6 +280,7 @@ namespace OmniPos.Controls
 
             textBoxKode.Clear();
             textBoxNama.Clear();
+            if (comboBoxKatalog.Items.Count > 0) comboBoxKatalog.SelectedValue = 0;
 
             if (comboBoxKategori.Items.Count > 0)
             {
@@ -314,6 +317,7 @@ namespace OmniPos.Controls
             numericUpDownHpp.Enabled = !hppOtomatis;
             numericUpDownHpp.ReadOnly = hppOtomatis;
             labelHppInfo.Visible = hppOtomatis;
+            comboBoxKatalog.Enabled = tipe == "retail";
 
             if (tipe == "retail")
             {
@@ -384,6 +388,7 @@ namespace OmniPos.Controls
             textBoxKode.Text = terpilih.KodeItem;
             textBoxNama.Text = terpilih.NamaProduk;
             comboBoxKategori.SelectedValue = terpilih.CategoryId.HasValue ? terpilih.CategoryId.Value : 0;
+            MuatKatalog(terpilih.KatalogId);
             comboBoxTipe.SelectedItem = terpilih.Tipe;
             numericUpDownHarga.Value = BatasiNilaiNumeric(numericUpDownHarga, terpilih.HargaJual);
             numericUpDownHpp.Value = BatasiNilaiNumeric(numericUpDownHpp, terpilih.HppManual);
@@ -475,6 +480,8 @@ namespace OmniPos.Controls
             produk.Tipe = comboBoxTipe.SelectedItem == null ? "retail" : comboBoxTipe.SelectedItem.ToString();
             produk.HargaJual = numericUpDownHarga.Value;
             produk.HppManual = numericUpDownHpp.Value;
+            produk.KatalogId = produk.Tipe == "retail" && comboBoxKatalog.SelectedValue is int &&
+                (int)comboBoxKatalog.SelectedValue > 0 ? (int?)comboBoxKatalog.SelectedValue : null;
             produk.IsActive = checkBoxAktif.Checked;
 
             HasilOperasi hasil = masterProdukService.SimpanProduk(pengguna, produk, pengaturan.EnableRecipeBom);
@@ -593,6 +600,32 @@ namespace OmniPos.Controls
                 ? Tema.SuksesTeks
                 : Color.FromArgb(185, 28, 28);
             labelPesanProduk.Text = pesan;
+        }
+        private void MuatKatalog(int? dipilih)
+        {
+            try
+            {
+                List<ProdukKatalog> pilihan = new ProductCatalogService().AmbilPilihan(pengguna, AmbilBranchTerpilihId());
+                pilihan.Insert(0, new ProdukKatalog { Id = 0, Sku = "Belum tertaut", NamaBarang = "tidak dapat transfer", IsActive = true });
+                comboBoxKatalog.DataSource = null;
+                comboBoxKatalog.DisplayMember = "Tampilan";
+                comboBoxKatalog.ValueMember = "Id";
+                comboBoxKatalog.DataSource = pilihan;
+                comboBoxKatalog.SelectedValue = dipilih ?? 0;
+            }
+            catch (InvalidOperationException ex) { TampilkanPesanProduk(ex.Message, false); }
+        }
+
+        private void buttonKelolaKatalog_Click(object sender, EventArgs e)
+        {
+            using (OmniPos.Forms.KatalogForm form = new OmniPos.Forms.KatalogForm())
+            {
+                form.Pengguna = pengguna;
+                form.CabangId = AmbilBranchTerpilihId();
+                form.ShowDialog(this);
+            }
+            int? dipilih = comboBoxKatalog.SelectedValue is int ? (int?)comboBoxKatalog.SelectedValue : null;
+            MuatKatalog(dipilih);
         }
     }
 }

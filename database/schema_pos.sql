@@ -2,7 +2,7 @@
 -- SKRIP BASIS DATA: OMNI-INDUSTRY CONFIGURABLE POS ENGINE
 -- Mata Kuliah : Pemrograman Visual (Semester 3)
 -- Target RDBMS: MySQL (XAMPP / MariaDB)
--- 16 tabel fisik: 13 tabel inti (12 kelompok) + 3 tabel pendukung
+-- 17 tabel fisik, termasuk katalog identitas retail global
 -- ========================================================
 
 CREATE DATABASE IF NOT EXISTS `db_uas_pos`;
@@ -83,11 +83,22 @@ CREATE TABLE IF NOT EXISTS `categories` (
     `tipe_bisnis` ENUM('retail', 'fnb', 'service') NOT NULL DEFAULT 'retail'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Identitas barang retail global; harga dan saldo tetap milik produk cabang.
+CREATE TABLE IF NOT EXISTS `product_catalog` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `sku` VARCHAR(50) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    `nama_barang` VARCHAR(150) NOT NULL,
+    `satuan` VARCHAR(20) NOT NULL DEFAULT 'pcs',
+    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+    UNIQUE KEY `uk_catalog_sku` (`sku`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- 5. Tabel Produk / Menu / Layanan
 CREATE TABLE IF NOT EXISTS `products` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
     `branch_id` INT NOT NULL,
     `category_id` INT NULL,
+    `catalog_product_id` INT NULL,
     `kode_item` VARCHAR(50) NOT NULL,
     `nama_produk` VARCHAR(150) NOT NULL,
     `tipe` ENUM('retail', 'fnb', 'service') NOT NULL DEFAULT 'retail',
@@ -95,6 +106,8 @@ CREATE TABLE IF NOT EXISTS `products` (
     `hpp_manual` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
     `stok` DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     `is_active` TINYINT(1) DEFAULT 1,
+    UNIQUE KEY `uk_product_branch_catalog` (`branch_id`, `catalog_product_id`),
+    CONSTRAINT `fk_product_catalog` FOREIGN KEY (`catalog_product_id`) REFERENCES `product_catalog` (`id`) ON DELETE RESTRICT,
     CONSTRAINT `fk_products_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE CASCADE,
     CONSTRAINT `fk_products_category` FOREIGN KEY (`category_id`) REFERENCES `categories` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -203,8 +216,10 @@ CREATE TABLE IF NOT EXISTS `stock_transfer_details` (
     `tipe_item` ENUM('product', 'material') NOT NULL DEFAULT 'product',
     `item_id` INT NOT NULL,
     `tujuan_product_id` INT NULL,
+    `catalog_product_id` INT NULL,
     `qty` DECIMAL(10,2) NOT NULL,
     CONSTRAINT `fk_std_transfer` FOREIGN KEY (`transfer_id`) REFERENCES `stock_transfers` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_std_catalog` FOREIGN KEY (`catalog_product_id`) REFERENCES `product_catalog` (`id`) ON DELETE RESTRICT,
     CONSTRAINT `fk_std_tujuan_product` FOREIGN KEY (`tujuan_product_id`) REFERENCES `products` (`id`) ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 

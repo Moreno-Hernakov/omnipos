@@ -40,6 +40,8 @@
     <Compile Include="StockChecks.cs" />
     <Compile Include="MasterIntegrationChecks.cs" />
     <Compile Include="TransferChecks.cs" />
+    <Compile Include="ProductCatalogChecks.cs" />
+    <Compile Include="CatalogMigrationChecks.cs" />
     <Compile Include="HistoryChecks.cs" />
     <Compile Include="UiChecks.cs" />
     <Compile Include="ProcessChecks.cs" />

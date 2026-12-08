@@ -170,7 +170,7 @@ namespace OmniPos.Repositories
             int cabangId, int itemId, bool kunci)
         {
             string query =
-                "SELECT id, branch_id, kode_item, nama_produk, stok, is_active " +
+                "SELECT id, branch_id, catalog_product_id, kode_item, nama_produk, stok, is_active " +
                 "FROM products WHERE id = @item AND branch_id = @cabang AND tipe = 'retail'" +
                 (kunci ? " FOR UPDATE" : "");
 
@@ -197,6 +197,8 @@ namespace OmniPos.Repositories
                     item.StokMinimum = null;
                     item.HargaBeli = null;
                     item.IsActive = pembaca.GetBoolean("is_active");
+                    item.KatalogId = pembaca.IsDBNull(pembaca.GetOrdinal("catalog_product_id"))
+                        ? (int?)null : pembaca.GetInt32("catalog_product_id");
                     return item;
                 }
             }
@@ -721,28 +723,5 @@ namespace OmniPos.Repositories
             return hasil;
         }
 
-        public DataTable AmbilProdukTujuanTransfer(MySqlConnection koneksi,
-            MySqlTransaction transaksi, int tujuanId)
-        {
-            const string query =
-                "SELECT id, kode_item, nama_produk FROM products " +
-                "WHERE branch_id = @tujuan AND tipe = 'retail' AND is_active = 1 " +
-                "ORDER BY nama_produk, id";
-
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
-            {
-                perintah.Parameters.AddWithValue("@tujuan", tujuanId);
-
-                DataTable tabel = new DataTable();
-                tabel.Locale = System.Globalization.CultureInfo.InvariantCulture;
-
-                using (MySqlDataReader pembaca = perintah.ExecuteReader())
-                {
-                    tabel.Load(pembaca);
-                }
-
-                return tabel;
-            }
-        }
     }
 }

@@ -24,6 +24,7 @@ namespace OmniPos.Controls
         private InventoryService inventoryService;
         private List<CabangInventaris> daftarCabang = new List<CabangInventaris>();
         private List<BarisTransferStok> draftTransfer = new List<BarisTransferStok>();
+        private TujuanProdukTransfer tujuanProduk;
         private int cabangAktif;
         private int? cabangTujuanAktif;
         private int? transferTerpilihId;
@@ -443,7 +444,7 @@ namespace OmniPos.Controls
             labelNilaiAsalTransfer.Text = NamaCabangAktif();
 
             comboBoxItemTransfer.DataSource = null;
-            comboBoxProdukTujuanTransfer.DataSource = null;
+            tujuanProduk = null;
             List<ItemInventaris> items = inventoryService.AmbilItem(
                 pengguna,
                 cabangAktif,
@@ -505,30 +506,34 @@ namespace OmniPos.Controls
 
         private void MuatProdukTujuanInternal()
         {
-            bool retail = TipeTransferAktif() == "product";
-            comboBoxProdukTujuanTransfer.Enabled = retail && cabangTujuanAktif.HasValue;
-
-            if (!retail || !cabangTujuanAktif.HasValue)
+            tujuanProduk = null;
+            labelBarangTujuanTransfer.Text = "Belum tersedia";
+            labelProdukTujuanInfo.Text = "Barang yang sama harus terdaftar di cabang penerima.";
+            ItemInventaris item = ItemTerpilih(comboBoxItemTransfer);
+            if (TipeTransferAktif() != "product")
             {
-                comboBoxProdukTujuanTransfer.DataSource = null;
+                labelBarangTujuanTransfer.Text = "Bahan baku yang sama (identitas global)";
                 return;
             }
-
-            DataTable produk = inventoryService.AmbilProdukTujuanTransfer(
-                pengguna,
-                cabangAktif,
-                cabangTujuanAktif.Value);
-            comboBoxProdukTujuanTransfer.DisplayMember = "nama_produk";
-            comboBoxProdukTujuanTransfer.ValueMember = "id";
-            comboBoxProdukTujuanTransfer.DataSource = produk;
-
-            if (produk.Rows.Count == 0)
+            if (!cabangTujuanAktif.HasValue || item == null) return;
+            try
             {
-                labelStatusAtas.Text = "Tidak ada produk retail aktif pada cabang tujuan.";
+                tujuanProduk = inventoryService.AmbilTujuanProdukTransfer(pengguna, cabangAktif,
+                    cabangTujuanAktif.Value, item.Id);
+                labelBarangTujuanTransfer.Text = tujuanProduk.Sku + " — " + tujuanProduk.NamaProdukTujuan;
+                labelProdukTujuanInfo.Text = "Tujuan otomatis berdasarkan identitas katalog.";
             }
+            catch (InvalidOperationException ex) { labelProdukTujuanInfo.Text = ex.Message; }
+            catch (MySqlException ex) { CatatGagal("Pratinjau tujuan", ex); labelProdukTujuanInfo.Text = "Gagal memuat tujuan. Periksa koneksi database."; }
+            catch (ConfigurationErrorsException ex) { CatatGagal("Pratinjau tujuan", ex); labelProdukTujuanInfo.Text = "Konfigurasi koneksi tidak valid."; }
         }
 
         private void MuatDaftarTransferInternal()
+        {
+            MuatDaftarTransferInternal(transferTerpilihId);
+        }
+
+        private void MuatDaftarTransferInternal(int? pilihTransferId)
         {
             ClearTransferSelection();
             int jumlah;
@@ -561,6 +566,33 @@ namespace OmniPos.Controls
             if (totalTransfer == 0)
             {
                 labelPetunjukTransfer.Text = "Belum ada transfer untuk cabang ini.";
+            }
+            else if (pilihTransferId.HasValue)
+            {
+                PilihTransferPadaDaftar(pilihTransferId.Value);
+            }
+        }
+
+        // Memilih kembali transfer yang sama setelah daftar dimuat ulang (ganti cabang/pindah halaman).
+        private void PilihTransferPadaDaftar(int id)
+        {
+            for (int i = 0; i < dataGridViewTransfer.Rows.Count; i++)
+            {
+                DataRowView baris = dataGridViewTransfer.Rows[i].DataBoundItem as DataRowView;
+                if (baris == null || baris.Row == null || !baris.Row.Table.Columns.Contains("id"))
+                {
+                    continue;
+                }
+                if (Convert.ToInt32(baris["id"], CultureInfo.InvariantCulture) != id)
+                {
+                    continue;
+                }
+
+                dataGridViewTransfer.ClearSelection();
+                dataGridViewTransfer.Rows[i].Selected = true;
+                dataGridViewTransfer.CurrentCell = dataGridViewTransfer.Rows[i].Cells["kolomTransferNomor"];
+                MuatDetailTransferTerpilih(id);
+                return;
             }
         }
 
@@ -911,22 +943,12 @@ namespace OmniPos.Controls
 
         private int? IdProdukTujuanTerpilih()
         {
-            DataRowView baris = comboBoxProdukTujuanTransfer.SelectedItem as DataRowView;
-            if (baris == null || baris.Row == null || !baris.Row.Table.Columns.Contains("id"))
-            {
-                return null;
-            }
-            return Convert.ToInt32(baris["id"], CultureInfo.InvariantCulture);
+            return tujuanProduk == null ? (int?)null : tujuanProduk.ProdukTujuanId;
         }
 
         private string NamaProdukTujuanTerpilih()
         {
-            DataRowView baris = comboBoxProdukTujuanTransfer.SelectedItem as DataRowView;
-            if (baris == null || baris.Row == null || !baris.Row.Table.Columns.Contains("nama_produk"))
-            {
-                return null;
-            }
-            return Convert.ToString(baris["nama_produk"], CultureInfo.CurrentCulture);
+            return tujuanProduk == null ? null : tujuanProduk.Sku + " — " + tujuanProduk.NamaProdukTujuan;
         }
 
         private bool AdaInputBelumTersimpan()
@@ -1008,9 +1030,7 @@ namespace OmniPos.Controls
                 dataGridViewDraft.DataSource = null;
                 dataGridViewDraft.DataSource = draftTransfer;
                 cabangTujuanAktif = null;
-                comboBoxProdukTujuanTransfer.DataSource = null;
-                transferTerpilihId = null;
-                detailTransferTerpilih = null;
+                tujuanProduk = null;
                 dataGridViewDetailTransfer.DataSource = null;
                 halamanTransfer = 0;
                 halamanMutasi = 0;
@@ -1099,6 +1119,7 @@ namespace OmniPos.Controls
                 detailTransferTerpilih.CabangTujuanId == cabangAktif;
             buttonBatalkanTransfer.Enabled = !sedangMenyimpan && pending &&
                 detailTransferTerpilih.CabangAsalId == cabangAktif;
+            buttonMuatUlangTransfer.Enabled = !sedangMenyimpan;
         }
 
         private void NonaktifkanAksi()
@@ -1109,6 +1130,7 @@ namespace OmniPos.Controls
             buttonKirimTransfer.Enabled = false;
             buttonTerimaTransfer.Enabled = false;
             buttonBatalkanTransfer.Enabled = false;
+            buttonMuatUlangTransfer.Enabled = false;
             buttonTampilkanMutasi.Enabled = false;
             buttonSebelumnyaMutasi.Enabled = false;
             buttonBerikutnyaMutasi.Enabled = false;
@@ -1209,7 +1231,7 @@ namespace OmniPos.Controls
                 else if (tabControlInventaris.SelectedTab == tabPageTransfer)
                 {
                     comboBoxItemTransfer.DataSource = null;
-                    comboBoxProdukTujuanTransfer.DataSource = null;
+                    tujuanProduk = null;
                     dataGridViewTransfer.DataSource = null;
                     ClearTransferSelection();
                     PerbaruiItemTransfer();
@@ -1696,7 +1718,7 @@ namespace OmniPos.Controls
             draftTransfer.Clear();
             PerbaruiDraftGrid();
             cabangTujuanAktif = tujuanBaru;
-            comboBoxProdukTujuanTransfer.DataSource = null;
+            tujuanProduk = null;
 
             try
             {
@@ -1791,6 +1813,7 @@ namespace OmniPos.Controls
             {
                 AturQtyTransfer(TipeTransferAktif());
                 PerbaruiItemTransfer();
+                MuatProdukTujuanInternal();
             }
             finally
             {
@@ -1799,13 +1822,6 @@ namespace OmniPos.Controls
             }
         }
 
-        private void comboBoxProdukTujuanTransfer_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            if (!sedangMemuat && siapPakai)
-            {
-                PerbaruiAksi();
-            }
-        }
 
         private void buttonTambahTransfer_Click(object sender, EventArgs e)
         {
@@ -1843,7 +1859,7 @@ namespace OmniPos.Controls
                 namaProdukTujuan = NamaProdukTujuanTerpilih();
                 if (!produkTujuanId.HasValue)
                 {
-                    TampilkanPesan("Pilih produk retail pada cabang tujuan.", "Transfer Stok", MessageBoxIcon.Warning);
+                    TampilkanPesan("Barang yang sama belum tersedia. Lengkapi master produk.", "Transfer Stok", MessageBoxIcon.Warning);
                     return;
                 }
             }
@@ -1941,7 +1957,9 @@ namespace OmniPos.Controls
             PermintaanTransfer permintaan = new PermintaanTransfer();
             permintaan.CabangAsalId = cabangAktif;
             permintaan.CabangTujuanId = cabangTujuanAktif.Value;
-            permintaan.Detail = new List<BarisTransferStok>(draftTransfer);
+            foreach (BarisTransferStok baris in draftTransfer)
+                permintaan.Detail.Add(new BarisKirimTransfer { TipeItem = baris.TipeItem,
+                    ItemAsalId = baris.ItemAsalId, Qty = baris.Qty });
 
             SetSedangMenyimpan(true);
             try
@@ -2003,7 +2021,12 @@ namespace OmniPos.Controls
                 return;
             }
 
-            int id = Convert.ToInt32(baris["id"], CultureInfo.InvariantCulture);
+            MuatDetailTransferTerpilih(Convert.ToInt32(baris["id"], CultureInfo.InvariantCulture));
+        }
+
+        // Dipakai handler seleksi dan pemulihan pilihan setelah ganti cabang/daftar dimuat ulang.
+        private void MuatDetailTransferTerpilih(int id)
+        {
             transferTerpilihId = id;
 
             try
@@ -2050,6 +2073,13 @@ namespace OmniPos.Controls
                 detailTransferTerpilih.Status + " · " +
                 NamaCabang(detailTransferTerpilih.CabangAsalId) + " → " +
                 NamaCabang(detailTransferTerpilih.CabangTujuanId);
+            foreach (BarisTransferStok baris in detailTransferTerpilih.Detail)
+            {
+                if (baris.TipeItem != "product") continue;
+                labelPetunjukTransfer.Text += baris.IdentitasTerverifikasi
+                    ? " · SKU " + baris.SkuKatalog
+                    : " · Identitas barang belum terverifikasi (transfer lama)";
+            }
         }
 
         private string NamaCabang(int id)
@@ -2116,6 +2146,16 @@ namespace OmniPos.Controls
                 sedangMemuat = guardSebelumnya;
                 PerbaruiAksi();
             }
+        }
+
+        private void buttonMuatUlangTransfer_Click(object sender, EventArgs e)
+        {
+            if (sedangMenyimpan || sedangMemuat)
+            {
+                return;
+            }
+
+            MuatDaftarTransferDenganPesan();
         }
 
         private void buttonTerimaTransfer_Click(object sender, EventArgs e)

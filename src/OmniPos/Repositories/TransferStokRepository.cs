@@ -43,13 +43,14 @@ namespace OmniPos.Repositories
             MySqlTransaction transaksi, int transferId)
         {
             const string query =
-                "SELECT d.tipe_item, d.item_id, d.tujuan_product_id, d.qty, " +
+                "SELECT d.tipe_item, d.item_id, d.tujuan_product_id, d.catalog_product_id, c.sku, d.qty, " +
                 "COALESCE(p.nama_produk, r.nama_bahan, CONCAT('[Item hilang #', d.item_id, ']')) AS nama_asal, " +
                 "t.nama_produk AS nama_tujuan " +
                 "FROM stock_transfer_details d " +
                 "LEFT JOIN products p ON d.tipe_item = 'product' AND p.id = d.item_id " +
                 "LEFT JOIN raw_materials r ON d.tipe_item = 'material' AND r.id = d.item_id " +
                 "LEFT JOIN products t ON t.id = d.tujuan_product_id " +
+                "LEFT JOIN product_catalog c ON c.id=d.catalog_product_id " +
                 "WHERE d.transfer_id = @id ORDER BY d.id";
 
             List<BarisTransferStok> hasil = new List<BarisTransferStok>();
@@ -73,6 +74,10 @@ namespace OmniPos.Repositories
                         baris.NamaProdukTujuan = pembaca.IsDBNull(pembaca.GetOrdinal("nama_tujuan"))
                             ? null
                             : pembaca.GetString("nama_tujuan");
+                        baris.KatalogId = pembaca.IsDBNull(pembaca.GetOrdinal("catalog_product_id"))
+                            ? (int?)null : pembaca.GetInt32("catalog_product_id");
+                        baris.SkuKatalog = pembaca.IsDBNull(pembaca.GetOrdinal("sku")) ? null : pembaca.GetString("sku");
+                        baris.IdentitasTerverifikasi = baris.TipeItem == "material" || baris.KatalogId.HasValue;
                         hasil.Add(baris);
                     }
                 }
@@ -127,7 +132,8 @@ namespace OmniPos.Repositories
         }
 
         public int SimpanTransfer(MySqlConnection koneksi, MySqlTransaction transaksi,
-            string nomor, PermintaanTransfer permintaan, int userId, DateTime waktu)
+            string nomor, int cabangAsalId, int cabangTujuanId,
+            List<BarisTransferStok> detailTerselesaikan, int userId, DateTime waktu)
         {
             const string queryHeader =
                 "INSERT INTO stock_transfers (nomor_transfer, dari_branch_id, ke_branch_id, user_id, tanggal, status) " +
@@ -138,8 +144,8 @@ namespace OmniPos.Repositories
             using (MySqlCommand perintah = new MySqlCommand(queryHeader, koneksi, transaksi))
             {
                 perintah.Parameters.AddWithValue("@nomor", nomor);
-                perintah.Parameters.AddWithValue("@asal", permintaan.CabangAsalId);
-                perintah.Parameters.AddWithValue("@tujuan", permintaan.CabangTujuanId);
+                perintah.Parameters.AddWithValue("@asal", cabangAsalId);
+                perintah.Parameters.AddWithValue("@tujuan", cabangTujuanId);
                 perintah.Parameters.AddWithValue("@user", userId);
                 perintah.Parameters.AddWithValue("@waktu", waktu);
                 perintah.ExecuteNonQuery();
@@ -147,10 +153,10 @@ namespace OmniPos.Repositories
             }
 
             const string queryDetail =
-                "INSERT INTO stock_transfer_details (transfer_id, tipe_item, item_id, tujuan_product_id, qty) " +
-                "VALUES (@transfer, @tipe, @item, @tujuan, @qty)";
+                "INSERT INTO stock_transfer_details (transfer_id, tipe_item, item_id, tujuan_product_id, catalog_product_id, qty) " +
+                "VALUES (@transfer, @tipe, @item, @tujuan, @katalog, @qty)";
 
-            foreach (BarisTransferStok baris in permintaan.Detail)
+            foreach (BarisTransferStok baris in detailTerselesaikan)
             {
                 using (MySqlCommand perintah = new MySqlCommand(queryDetail, koneksi, transaksi))
                 {
@@ -161,6 +167,7 @@ namespace OmniPos.Repositories
                         ? (object)baris.ProdukTujuanId.Value
                         : DBNull.Value);
                     perintah.Parameters.AddWithValue("@qty", baris.Qty);
+                    perintah.Parameters.AddWithValue("@katalog", (object)baris.KatalogId ?? DBNull.Value);
                     perintah.ExecuteNonQuery();
                 }
             }

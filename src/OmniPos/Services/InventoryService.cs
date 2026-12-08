@@ -248,7 +248,8 @@ namespace OmniPos.Services
             }
         }
 
-        public DataTable AmbilProdukTujuanTransfer(User pengguna, int asalId, int tujuanId)
+        public TujuanProdukTransfer AmbilTujuanProdukTransfer(User pengguna, int asalId,
+            int tujuanId, int itemAsalId)
         {
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             {
@@ -256,18 +257,16 @@ namespace OmniPos.Services
                 KonteksInventaris konteks = BukaKonteks(koneksi, null, pengguna, false);
                 int asal = TentukanCabang(konteks, asalId, koneksi, null);
                 ValidasiMultiCabang(konteks);
-
-                if (tujuanId <= 0 || tujuanId == asal)
-                {
+                ValidasiFlagBaca(konteks, "product");
+                if (tujuanId <= 0 || tujuanId == asal || !inventoryRepository.CabangAda(koneksi, null, tujuanId))
                     throw new InvalidOperationException("Cabang tujuan transfer tidak valid.");
-                }
-
-                if (!inventoryRepository.CabangAda(koneksi, null, tujuanId))
-                {
-                    throw new InvalidOperationException("Cabang tujuan transfer tidak ditemukan.");
-                }
-
-                return inventoryRepository.AmbilProdukTujuanTransfer(koneksi, null, tujuanId);
+                ItemInventaris item = inventoryRepository.AmbilItem(koneksi, null, asal, "product", itemAsalId, false, false);
+                if (item == null || !item.IsActive || !item.KatalogId.HasValue)
+                    throw new InvalidOperationException("Barang belum memiliki identitas aktif. Lengkapi master produk.");
+                TujuanProdukTransfer target = new ProductCatalogRepository().AmbilTujuan(koneksi, null, tujuanId, item.KatalogId.Value);
+                if (target == null)
+                    throw new InvalidOperationException("Barang yang sama belum tersedia aktif di cabang penerima. Lengkapi master produk.");
+                return target;
             }
         }
 
@@ -537,6 +536,20 @@ namespace OmniPos.Services
             }
 
             KunciDuaCabang(koneksi, transaksi, asal, tujuan);
+            ProductCatalogRepository katalogRepository = new ProductCatalogRepository();
+            Dictionary<int, int> identitasAwal = new Dictionary<int, int>();
+            List<int> katalogIds = new List<int>();
+            foreach (BarisTransferStok baris in normal)
+            {
+                if (baris.TipeItem != "product") continue;
+                ItemInventaris kandidat = inventoryRepository.AmbilItem(koneksi, transaksi, asal,
+                    "product", baris.ItemAsalId, false, false);
+                if (kandidat == null || !kandidat.KatalogId.HasValue)
+                    throw new InvalidOperationException("Barang belum memiliki identitas katalog. Lengkapi master produk.");
+                identitasAwal[baris.ItemAsalId] = kandidat.KatalogId.Value;
+                katalogIds.Add(kandidat.KatalogId.Value);
+            }
+            katalogRepository.KunciDaftar(koneksi, transaksi, katalogIds);
             DateTime waktu = inventoryRepository.AmbilWaktuServer(koneksi, transaksi);
 
             // Validasi seluruh saldo sumber sebelum menulis apa pun.
@@ -566,26 +579,28 @@ namespace OmniPos.Services
 
                 if (baris.TipeItem == "product")
                 {
-                    ItemInventaris target = inventoryRepository.AmbilItem(koneksi, transaksi,
-                        tujuan, "product", baris.ProdukTujuanId.Value, false, false);
-
-                    if (target == null || !target.IsActive)
-                    {
-                        throw new InvalidOperationException(
-                            "Produk tujuan tidak ditemukan atau tidak aktif di cabang tujuan.");
-                    }
+                    if (item.KatalogId != identitasAwal[baris.ItemAsalId])
+                        throw new InvalidOperationException("Identitas barang berubah. Muat ulang draft transfer.");
+                    TujuanProdukTransfer target = katalogRepository.AmbilTujuan(koneksi, transaksi,
+                        tujuan, item.KatalogId.Value);
+                    if (target == null)
+                        throw new InvalidOperationException("Barang yang sama belum tersedia aktif di cabang penerima. Lengkapi master produk.");
+                    ItemInventaris terkunci = inventoryRepository.AmbilItem(koneksi, transaksi,
+                        tujuan, "product", target.ProdukTujuanId, true, false);
+                    if (terkunci == null || terkunci.KatalogId != item.KatalogId || !terkunci.IsActive)
+                        throw new InvalidOperationException("Identitas tujuan berubah. Muat ulang draft transfer.");
+                    baris.ProdukTujuanId = target.ProdukTujuanId;
+                    baris.KatalogId = item.KatalogId;
+                    baris.SkuKatalog = target.Sku;
+                    baris.IdentitasTerverifikasi = true;
                 }
 
                 saldoSumber[KunciItem(baris.TipeItem, baris.ItemAsalId)] = item;
             }
 
             string nomor = transferRepository.AmbilNomorBerikut(koneksi, transaksi, asal, waktu);
-            PermintaanTransfer tersimpan = new PermintaanTransfer();
-            tersimpan.CabangAsalId = asal;
-            tersimpan.CabangTujuanId = tujuan;
-            tersimpan.Detail = normal;
             int transferId = transferRepository.SimpanTransfer(koneksi, transaksi, nomor,
-                tersimpan, konteks.Pengguna.Id, waktu);
+                asal, tujuan, normal, konteks.Pengguna.Id, waktu);
 
             // Kurangi saldo asal dan catat satu transfer_out per sumber ternormalisasi.
             foreach (BarisTransferStok baris in normal)
@@ -819,12 +834,12 @@ namespace OmniPos.Services
             }
         }
 
-        private static List<BarisTransferStok> NormalisasiDetail(List<BarisTransferStok> detail)
+        private static List<BarisTransferStok> NormalisasiDetail(List<BarisKirimTransfer> detail)
         {
             List<BarisTransferStok> hasil = new List<BarisTransferStok>();
             Dictionary<string, BarisTransferStok> peta = new Dictionary<string, BarisTransferStok>();
 
-            foreach (BarisTransferStok baris in detail)
+            foreach (BarisKirimTransfer baris in detail)
             {
                 if (baris == null)
                 {
@@ -840,31 +855,12 @@ namespace OmniPos.Services
 
                 ValidasiQty(baris.Qty, tipe, "Qty transfer");
 
-                if (tipe == "product")
-                {
-                    if (!baris.ProdukTujuanId.HasValue || baris.ProdukTujuanId.Value <= 0)
-                    {
-                        throw new InvalidOperationException(
-                            "Setiap produk yang dikirim wajib memiliki produk tujuan.");
-                    }
-                }
-                else if (baris.ProdukTujuanId.HasValue)
-                {
-                    throw new InvalidOperationException(
-                        "Bahan baku tidak memerlukan produk tujuan.");
-                }
 
                 string kunci = tipe + "|" + baris.ItemAsalId;
                 BarisTransferStok ada;
 
                 if (peta.TryGetValue(kunci, out ada))
                 {
-                    if (ada.ProdukTujuanId != baris.ProdukTujuanId)
-                    {
-                        throw new InvalidOperationException(
-                            "Satu item sumber hanya boleh memiliki satu produk tujuan per dokumen.");
-                    }
-
                     decimal total = ada.Qty + baris.Qty;
                     ValidasiQty(total, tipe, "Qty gabungan");
                     ada.Qty = total;
@@ -874,10 +870,7 @@ namespace OmniPos.Services
                     BarisTransferStok baru = new BarisTransferStok();
                     baru.TipeItem = tipe;
                     baru.ItemAsalId = baris.ItemAsalId;
-                    baru.ProdukTujuanId = baris.ProdukTujuanId;
                     baru.Qty = baris.Qty;
-                    baru.NamaItemAsal = baris.NamaItemAsal;
-                    baru.NamaProdukTujuan = baris.NamaProdukTujuan;
                     peta[kunci] = baru;
                     hasil.Add(baru);
                 }
@@ -1005,13 +998,17 @@ namespace OmniPos.Services
         private void ValidasiIdentitasTransfer(MySqlConnection koneksi,
             MySqlTransaction transaksi, TransferStok header, List<BarisTransferStok> detail)
         {
+            List<int> katalogIds = new List<int>();
+            foreach (BarisTransferStok baris in detail)
+                if (baris.KatalogId.HasValue) katalogIds.Add(baris.KatalogId.Value);
+            new ProductCatalogRepository().KunciDaftar(koneksi, transaksi, katalogIds);
             foreach (BarisTransferStok baris in detail)
             {
                 string tipe = ValidasiTipe(baris.TipeItem);
 
                 if (tipe == "product")
                 {
-                    if (!baris.ProdukTujuanId.HasValue || baris.ProdukTujuanId.Value <= 0)
+                    if (!baris.ProdukTujuanId.HasValue || baris.ProdukTujuanId.Value <= 0 || !baris.KatalogId.HasValue)
                     {
                         throw new InvalidOperationException(
                             "Detail transfer produk belum memiliki mapping tujuan yang valid.");
@@ -1022,7 +1019,7 @@ namespace OmniPos.Services
                     ItemInventaris tujuan = inventoryRepository.AmbilItem(koneksi, transaksi,
                         header.CabangTujuanId, "product", baris.ProdukTujuanId.Value, false, false);
 
-                    if (asal == null || tujuan == null)
+                    if (asal == null || tujuan == null || asal.KatalogId != baris.KatalogId || tujuan.KatalogId != baris.KatalogId)
                     {
                         throw new InvalidOperationException(
                             "Produk asal atau tujuan transfer tidak ditemukan pada cabang yang tercatat.");
@@ -1030,7 +1027,7 @@ namespace OmniPos.Services
                 }
                 else
                 {
-                    if (baris.ProdukTujuanId.HasValue)
+                    if (baris.ProdukTujuanId.HasValue || baris.KatalogId.HasValue)
                     {
                         throw new InvalidOperationException(
                             "Detail bahan baku tidak boleh memiliki mapping produk tujuan.");

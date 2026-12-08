@@ -105,7 +105,7 @@ function Normalize-Type {
 function Read-SchemaContract {
     # The shipped new-install schema is the authority for unchanged v1 columns/FKs.
     # Only tujuan_product_id/FK and the final sumber value are optional pre-upgrade.
-    $path = Join-Path (Split-Path -Parent $PSScriptRoot) 'schema_pos.sql'
+    $path = Join-Path $RepoRoot 'tools\inventory-tests\fixtures\schema-t22-before-catalog.sql'
     $sql = [IO.File]::ReadAllText($path)
     $tables = [ordered]@{}
     $foreignKeys = @{}

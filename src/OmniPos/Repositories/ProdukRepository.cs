@@ -45,7 +45,7 @@ namespace OmniPos.Repositories
         {
             List<Produk> hasil = new List<Produk>();
             string query =
-                "SELECT p.id, p.branch_id, p.category_id, c.nama_kategori, " +
+                "SELECT p.id, p.branch_id, p.category_id, p.catalog_product_id, c.nama_kategori, " +
                 "p.kode_item, p.nama_produk, p.tipe, p.harga_jual, p.hpp_manual, p.stok, p.is_active " +
                 "FROM products p " +
                 "LEFT JOIN categories c ON c.id = p.category_id " +
@@ -111,7 +111,7 @@ namespace OmniPos.Repositories
         {
             List<Produk> hasil = new List<Produk>();
             const string query =
-                "SELECT p.id, p.branch_id, p.category_id, c.nama_kategori, " +
+                "SELECT p.id, p.branch_id, p.category_id, p.catalog_product_id, c.nama_kategori, " +
                 "p.kode_item, p.nama_produk, p.tipe, p.harga_jual, p.hpp_manual, p.stok, p.is_active " +
                 "FROM products p " +
                 "LEFT JOIN categories c ON c.id = p.category_id " +
@@ -149,7 +149,7 @@ namespace OmniPos.Repositories
             int id, bool kunci)
         {
             string query =
-                "SELECT p.id,p.branch_id,p.category_id,c.nama_kategori,p.kode_item,p.nama_produk," +
+                "SELECT p.id,p.branch_id,p.category_id,p.catalog_product_id,c.nama_kategori,p.kode_item,p.nama_produk," +
                 "p.tipe,p.harga_jual,p.hpp_manual,p.stok,p.is_active FROM products p " +
                 "LEFT JOIN categories c ON c.id=p.category_id WHERE p.id=@id LIMIT 1" +
                 (kunci ? " FOR UPDATE" : "");
@@ -177,8 +177,8 @@ namespace OmniPos.Repositories
 
         public int Tambah(MySqlConnection koneksi, MySqlTransaction transaksi, Produk produk)
         {
-            const string query = "INSERT INTO products(branch_id,category_id,kode_item,nama_produk," +
-                "tipe,harga_jual,hpp_manual,stok,is_active) VALUES(@cabang,@kategori,@kode,@nama," +
+            const string query = "INSERT INTO products(branch_id,category_id,catalog_product_id,kode_item,nama_produk," +
+                "tipe,harga_jual,hpp_manual,stok,is_active) VALUES(@cabang,@kategori,@katalog,@kode,@nama," +
                 "@tipe,@harga,@hpp,0,@aktif); SELECT LAST_INSERT_ID();";
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
@@ -192,7 +192,7 @@ namespace OmniPos.Repositories
             Produk produk, bool hppOtomatis)
         {
             // HPP otomatis tidak pernah ditulis ulang oleh master; stok/cabang juga tidak diedit.
-            string query = "UPDATE products SET category_id=@kategori,kode_item=@kode," +
+            string query = "UPDATE products SET category_id=@kategori,catalog_product_id=@katalog,kode_item=@kode," +
                 "nama_produk=@nama,tipe=@tipe,harga_jual=@harga,is_active=@aktif" +
                 (hppOtomatis ? "" : ",hpp_manual=@hpp") + " WHERE id=@id";
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
@@ -206,6 +206,7 @@ namespace OmniPos.Repositories
         private void IsiParameter(MySqlCommand perintah, Produk produk)
         {
             perintah.Parameters.AddWithValue("@kategori", (object)produk.CategoryId ?? DBNull.Value);
+            perintah.Parameters.AddWithValue("@katalog", (object)produk.KatalogId ?? DBNull.Value);
             perintah.Parameters.AddWithValue("@kode", produk.KodeItem);
             perintah.Parameters.AddWithValue("@nama", produk.NamaProduk);
             perintah.Parameters.AddWithValue("@tipe", produk.Tipe);
@@ -248,6 +249,8 @@ namespace OmniPos.Repositories
             item.CategoryId = pembaca.IsDBNull(pembaca.GetOrdinal("category_id"))
                 ? (int?)null
                 : pembaca.GetInt32("category_id");
+            item.KatalogId = pembaca.IsDBNull(pembaca.GetOrdinal("catalog_product_id"))
+                ? (int?)null : pembaca.GetInt32("catalog_product_id");
             item.NamaKategori = pembaca.IsDBNull(pembaca.GetOrdinal("nama_kategori"))
                 ? "-"
                 : pembaca.GetString("nama_kategori");

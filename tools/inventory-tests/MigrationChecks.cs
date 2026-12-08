@@ -53,8 +53,8 @@ namespace InventoryChecks
 
         public static void RejectsPartialSchema()
         {
-            Db.LoadNew();
-            Fixture.Reset();
+            Db.LoadT22();
+            Fixture.ResetT22();
             Db.Exec("ALTER TABLE stock_transfer_details DROP FOREIGN KEY fk_std_tujuan_product");
             string result = RunMigration(null, false, null);
             MustExit(result, 1, "skema parsial kolom tanpa FK harus ditolak");
@@ -162,7 +162,7 @@ namespace InventoryChecks
         public static void PendingMaterialWithoutCsv()
         {
             Db.LoadV1();
-            Fixture.Reset();
+            Fixture.ResetT22();
             Db.Exec("INSERT INTO stock_transfers (id,nomor_transfer,dari_branch_id,ke_branch_id,user_id,tanggal,status) " +
                 "VALUES (1,'MIG-BAHAN',1,2,2,'2026-01-03 10:00:00','pending')");
             Db.Exec("INSERT INTO stock_transfer_details (id,transfer_id,tipe_item,item_id,qty) VALUES (1,1,'material',1,0.35)");
@@ -198,7 +198,7 @@ namespace InventoryChecks
         public static void RejectsWrongTypeAndEnum()
         {
             Db.LoadV1();
-            Fixture.Reset();
+            Fixture.ResetT22();
             Db.Exec("ALTER TABLE stock_transfer_details ADD COLUMN tujuan_product_id VARCHAR(10) NULL AFTER item_id");
             string wrongType = RunMigration(null, true, BackupFile());
             MustExit(wrongType, 1, "kolom target bertipe salah");
@@ -207,7 +207,7 @@ namespace InventoryChecks
             Check.Sama(SourcesV1, SourceType(), "enum belum diubah setelah struktur ditolak");
 
             Db.LoadV1();
-            Fixture.Reset();
+            Fixture.ResetT22();
             const string foreignEnum = "enum('sale','restock','opname','transfer_in','transfer_out','void','settlement')";
             Db.Exec("ALTER TABLE stock_movements MODIFY COLUMN sumber " + foreignEnum + " NOT NULL");
             string result = RunMigration(null, true, BackupFile());
@@ -216,13 +216,13 @@ namespace InventoryChecks
             Check.Sama(0, ColumnExists("tujuan_product_id"), "enum asing ditolak sebelum ADD COLUMN");
             Check.Sama(foreignEnum, SourceType(), "enum asing tidak boleh dikurangi");
 
-            Db.LoadNew();
-            Fixture.Reset();
+            Db.LoadT22();
+            Fixture.ResetT22();
             Db.Exec("ALTER TABLE stock_movements MODIFY COLUMN sumber ENUM('sale','restock','opname','transfer_in','transfer_out','transfer_cancel','void') NOT NULL");
             MustExit(RunMigration(null, false, null), 1, "transfer_cancel bukan nilai enum terakhir ditolak");
 
-            Db.LoadNew();
-            Fixture.Reset();
+            Db.LoadT22();
+            Fixture.ResetT22();
             Db.Exec("ALTER TABLE stock_transfer_details DROP FOREIGN KEY fk_std_tujuan_product");
             Db.Exec("ALTER TABLE stock_transfer_details ADD CONSTRAINT fk_std_tujuan_product FOREIGN KEY (tujuan_product_id) REFERENCES products(id) ON DELETE CASCADE");
             MustExit(RunMigration(null, false, null), 1, "FK target dengan delete rule selain RESTRICT ditolak");
@@ -296,7 +296,7 @@ namespace InventoryChecks
         private static void MakePureV1History()
         {
             Db.LoadV1();
-            Fixture.Reset();
+            Fixture.ResetT22();
             AssertV1Shape();
             Db.Batch(@"
 INSERT INTO shifts (id,branch_id,user_id,waktu_buka,waktu_tutup,modal_awal,uang_sistem,uang_fisik,selisih,status)
@@ -390,7 +390,7 @@ UPDATE branch_materials SET stok=1.45 WHERE branch_id=1 AND raw_material_id=1;
         private static void MakeLegacyWithPendingProduct()
         {
             Db.LoadV1();
-            Fixture.Reset();
+            Fixture.ResetT22();
             Db.Exec("INSERT INTO stock_transfers (id,nomor_transfer,dari_branch_id,ke_branch_id,user_id,tanggal,status) " +
                 "VALUES (1,'MIG-UJI-1',1,2,2,NOW(),'pending')");
             Db.Exec("INSERT INTO stock_transfer_details (id,transfer_id,tipe_item,item_id,qty) " +
@@ -399,8 +399,8 @@ UPDATE branch_materials SET stok=1.45 WHERE branch_id=1 AND raw_material_id=1;
 
         private static void MakeCurrentWithPendingTarget(int target)
         {
-            Db.LoadNew();
-            Fixture.Reset();
+            Db.LoadT22();
+            Fixture.ResetT22();
             Db.Exec("INSERT INTO stock_transfers (id,nomor_transfer,dari_branch_id,ke_branch_id,user_id,tanggal,status) " +
                 "VALUES (1,'MIG-UJI-1',1,2,2,NOW(),'pending')");
             Db.Exec("INSERT INTO stock_transfer_details (id,transfer_id,tipe_item,item_id,tujuan_product_id,qty) " +
