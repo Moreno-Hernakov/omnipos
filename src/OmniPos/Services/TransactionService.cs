@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Diagnostics;
+using System.Globalization;
 using MySql.Data.MySqlClient;
 using OmniPos.Models;
 using OmniPos.Repositories;
@@ -12,10 +13,12 @@ namespace OmniPos.Services
     {
         private const string PesanGangguanDatabase = "Terjadi gangguan koneksi database. Silakan coba lagi.";
         private readonly TransaksiRepository transaksiRepository;
+        private readonly PengaturanRepository pengaturanRepository;
 
         public TransactionService()
         {
             transaksiRepository = new TransaksiRepository();
+            pengaturanRepository = new PengaturanRepository();
         }
 
         public List<ProdukKasir> AmbilProdukKatalog(
@@ -468,6 +471,39 @@ namespace OmniPos.Services
             {
                 return Gagal(CatatDanBentukPesanDatabase("VoidTransaksi", ex));
             }
+        }
+
+        public decimal AmbilPersenPajakDefault()
+        {
+            try
+            {
+                Dictionary<string, string> data = pengaturanRepository.AmbilSemua();
+                string nilai;
+
+                if (data != null && data.TryGetValue("tax_percentage", out nilai))
+                {
+                    decimal persen;
+                    if (decimal.TryParse(nilai, NumberStyles.Number, CultureInfo.InvariantCulture, out persen)
+                        && persen >= 0m && persen <= 100m)
+                    {
+                        return persen;
+                    }
+                }
+            }
+            catch (MySqlException ex)
+            {
+                Debug.WriteLine("TransactionService.AmbilPersenPajakDefault gagal: " + ex.Message);
+            }
+            catch (ConfigurationErrorsException ex)
+            {
+                Debug.WriteLine("TransactionService.AmbilPersenPajakDefault gagal: " + ex.Message);
+            }
+            catch (ArgumentException ex)
+            {
+                Debug.WriteLine("TransactionService.AmbilPersenPajakDefault gagal: " + ex.Message);
+            }
+
+            return 10m;
         }
 
         private bool PeranValid(User pengguna)

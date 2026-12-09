@@ -302,6 +302,13 @@ namespace OmniPos.Forms
                 return beranda;
             }
 
+            if (kunci == "kasir")
+            {
+                UcKasir kasir = new UcKasir();
+                kasir.AturData(pengguna, pengaturan);
+                return kasir;
+            }
+
             if (kunci == "shift")
             {
                 UcShift shift = new UcShift();
