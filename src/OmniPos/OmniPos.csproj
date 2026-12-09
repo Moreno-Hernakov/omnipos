@@ -58,6 +58,13 @@
     <Compile Include="Forms\MainForm.Designer.cs">
       <DependentUpon>MainForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\StrukPreviewForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\StrukPreviewForm.Designer.cs">
+      <DependentUpon>StrukPreviewForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\StrukPrinter.cs" />
     <Compile Include="Controls\UcBeranda.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -77,6 +84,7 @@
       <DependentUpon>UcShift.cs</DependentUpon>
     </Compile>
     <Compile Include="Models\Cabang.cs" />
+    <Compile Include="Models\DataStruk.cs" />
     <Compile Include="Models\HasilShift.cs" />
     <Compile Include="Models\HasilTransaksi.cs" />
     <Compile Include="Models\ItemKeranjang.cs" />
@@ -98,6 +106,7 @@
     <Compile Include="Services\AuthService.cs" />
     <Compile Include="Services\ShiftService.cs" />
     <Compile Include="Services\SistemService.cs" />
+    <Compile Include="Services\StrukService.cs" />
     <Compile Include="Services\PengaturanService.cs" />
     <Compile Include="Services\TransactionService.cs" />
   </ItemGroup>
