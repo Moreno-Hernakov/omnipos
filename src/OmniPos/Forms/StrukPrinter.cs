@@ -24,7 +24,7 @@ namespace OmniPos.Forms
             bool pakai80Mm = lebarMm == Lebar80Mm;
             int lebarKertas = pakai80Mm ? 315 : 228;
             int marginSamping = pakai80Mm ? 12 : 10;
-            int tinggiKertas = HitungEstimasiTinggiKertas(dataStruk, pakai80Mm);
+            int tinggiKertas = HitungTinggiKertas(dataStruk, pakai80Mm, lebarKertas, marginSamping);
 
             PrintDocument dokumen = new PrintDocument();
             dokumen.DocumentName = "Struk " + dataStruk.Transaksi.NomorNota;
@@ -33,65 +33,35 @@ namespace OmniPos.Forms
 
             dokumen.PrintPage += delegate(object sender, PrintPageEventArgs e)
             {
-                GambarStruk(e.Graphics, e.MarginBounds, dataStruk, pakai80Mm);
+                RenderAtauUkurStruk(e.Graphics, e.MarginBounds, dataStruk, pakai80Mm, false);
                 e.HasMorePages = false;
             };
 
             return dokumen;
         }
 
-        private int HitungEstimasiTinggiKertas(DataStruk dataStruk, bool pakai80Mm)
+        private int HitungTinggiKertas(DataStruk dataStruk, bool pakai80Mm, int lebarKertas, int marginSamping)
         {
-            Transaksi t = dataStruk.Transaksi;
-            int kapasitasKarakter = pakai80Mm ? 40 : 28;
-            int jumlahBaris = 18;
+            int lebarArea = lebarKertas - (marginSamping * 2);
+            float yAkhir;
 
-            if (!string.IsNullOrWhiteSpace(dataStruk.AlamatToko))
+            using (Bitmap bmp = new Bitmap(1, 1))
             {
-                jumlahBaris += (dataStruk.AlamatToko.Trim().Length / kapasitasKarakter) + 1;
-            }
+                bmp.SetResolution(100F, 100F);
 
-            if (!string.IsNullOrWhiteSpace(dataStruk.TeleponToko))
-            {
-                jumlahBaris += 1;
-            }
-
-            if (dataStruk.IsCetakUlang)
-            {
-                jumlahBaris += 1;
-            }
-
-            if (t.Status == "hold" || t.Status == "void")
-            {
-                jumlahBaris += 1;
-            }
-
-            if (!string.IsNullOrWhiteSpace(t.LabelMejaPelanggan))
-            {
-                jumlahBaris += 1;
-            }
-
-            if (!string.IsNullOrWhiteSpace(t.NomorAntreanServis))
-            {
-                jumlahBaris += 1;
-            }
-
-            if (t.Details != null)
-            {
-                foreach (TransaksiDetail item in t.Details)
+                using (Graphics g = Graphics.FromImage(bmp))
                 {
-                    string nama = item.NamaProduk ?? "";
-                    int barisNama = (nama.Length / kapasitasKarakter) + 1;
-                    jumlahBaris += barisNama + 1;
+                    g.PageUnit = GraphicsUnit.Pixel;
+                    Rectangle areaUkur = new Rectangle(marginSamping, 12, lebarArea, 100000);
+                    yAkhir = RenderAtauUkurStruk(g, areaUkur, dataStruk, pakai80Mm, true);
                 }
             }
 
-            int tinggiBaris = pakai80Mm ? 17 : 15;
-            int estimasi = 80 + (jumlahBaris * tinggiBaris);
+            int estimasi = (int)Math.Ceiling(yAkhir) + 12 + 30;
             return estimasi < 350 ? 350 : estimasi;
         }
 
-        private void GambarStruk(Graphics g, Rectangle areaCetak, DataStruk dataStruk, bool pakai80Mm)
+        private float RenderAtauUkurStruk(Graphics g, Rectangle areaCetak, DataStruk dataStruk, bool pakai80Mm, bool hanyaUkur)
         {
             Transaksi t = dataStruk.Transaksi;
             float ukuranJudul = pakai80Mm ? 10.5F : 9.5F;
@@ -114,43 +84,43 @@ namespace OmniPos.Forms
                 formatKiri.Alignment = StringAlignment.Near;
                 formatKanan.Alignment = StringAlignment.Far;
 
-                y = GambarTeksWrap(g, dataStruk.NamaToko, fontJudul, kuasHitam, kiri, y, lebar, formatTengah);
+                y = GambarTeksWrap(g, dataStruk.NamaToko, fontJudul, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
 
                 if (!string.IsNullOrWhiteSpace(t.NamaCabang))
                 {
-                    y = GambarTeksWrap(g, t.NamaCabang, fontReguler, kuasHitam, kiri, y, lebar, formatTengah);
+                    y = GambarTeksWrap(g, t.NamaCabang, fontReguler, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
                 }
 
                 if (!string.IsNullOrWhiteSpace(dataStruk.AlamatToko))
                 {
-                    y = GambarTeksWrap(g, dataStruk.AlamatToko, fontReguler, kuasHitam, kiri, y, lebar, formatTengah);
+                    y = GambarTeksWrap(g, dataStruk.AlamatToko, fontReguler, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
                 }
 
                 if (!string.IsNullOrWhiteSpace(dataStruk.TeleponToko))
                 {
-                    y = GambarTeksWrap(g, "Telp: " + dataStruk.TeleponToko, fontReguler, kuasHitam, kiri, y, lebar, formatTengah);
+                    y = GambarTeksWrap(g, "Telp: " + dataStruk.TeleponToko, fontReguler, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
                 }
 
                 if (dataStruk.IsCetakUlang)
                 {
                     y += 4F;
-                    y = GambarTeksWrap(g, "*** CETAK ULANG ***", fontBold, kuasHitam, kiri, y, lebar, formatTengah);
+                    y = GambarTeksWrap(g, "*** CETAK ULANG ***", fontBold, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
                 }
 
                 if (t.Status == "hold")
                 {
                     y += 2F;
-                    y = GambarTeksWrap(g, "[TAGIHAN DITAHAN / HOLD]", fontBold, kuasHitam, kiri, y, lebar, formatTengah);
+                    y = GambarTeksWrap(g, "[TAGIHAN DITAHAN / HOLD]", fontBold, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
                 }
                 else if (t.Status == "void")
                 {
                     y += 2F;
-                    y = GambarTeksWrap(g, "[TRANSAKSI VOID]", fontBold, kuasHitam, kiri, y, lebar, formatTengah);
+                    y = GambarTeksWrap(g, "[TRANSAKSI VOID]", fontBold, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
                 }
 
-                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar);
+                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar, hanyaUkur);
 
-                y = GambarKiriKanan(g, "No. Nota", t.NomorNota, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
+                y = GambarKiriKanan(g, "No. Nota", t.NomorNota, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
                 y = GambarKiriKanan(
                     g,
                     "Waktu",
@@ -161,51 +131,52 @@ namespace OmniPos.Forms
                     y,
                     lebar,
                     formatKiri,
-                    formatKanan);
-                y = GambarKiriKanan(g, "Kasir", t.NamaKasir, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
+                    formatKanan,
+                    hanyaUkur);
+                y = GambarKiriKanan(g, "Kasir", t.NamaKasir, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
 
                 string namaPelanggan = string.IsNullOrWhiteSpace(t.NamaPelanggan) ? "Umum" : t.NamaPelanggan;
-                y = GambarKiriKanan(g, "Pelanggan", namaPelanggan, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
+                y = GambarKiriKanan(g, "Pelanggan", namaPelanggan, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
 
                 if (!string.IsNullOrWhiteSpace(t.LabelMejaPelanggan))
                 {
-                    y = GambarKiriKanan(g, "Label", t.LabelMejaPelanggan, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
+                    y = GambarKiriKanan(g, "Label", t.LabelMejaPelanggan, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
                 }
 
                 if (!string.IsNullOrWhiteSpace(t.NomorAntreanServis))
                 {
-                    y = GambarKiriKanan(g, "Antrean", t.NomorAntreanServis, fontBold, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
+                    y = GambarKiriKanan(g, "Antrean", t.NomorAntreanServis, fontBold, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
                 }
 
-                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar);
+                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar, hanyaUkur);
 
                 if (t.Details != null)
                 {
                     foreach (TransaksiDetail item in t.Details)
                     {
-                        y = GambarTeksWrap(g, item.NamaProduk, fontReguler, kuasHitam, kiri, y, lebar, formatKiri);
+                        y = GambarTeksWrap(g, item.NamaProduk, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, hanyaUkur);
 
                         string rincianQty = FormatQty(item.Qty) + " x " + FormatAngka(item.HargaSatuan);
                         string subtotalItem = FormatAngka(item.Subtotal);
-                        y = GambarKiriKanan(g, rincianQty, subtotalItem, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
+                        y = GambarKiriKanan(g, rincianQty, subtotalItem, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
                         y += 2F;
                     }
                 }
 
-                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar);
+                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar, hanyaUkur);
 
-                y = GambarKiriKanan(g, "Subtotal", FormatAngka(t.Subtotal), fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
+                y = GambarKiriKanan(g, "Subtotal", FormatAngka(t.Subtotal), fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
 
                 string teksDiskon = t.Diskon > 0m ? "- " + FormatAngka(t.Diskon) : "0";
-                y = GambarKiriKanan(g, "Diskon", teksDiskon, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
-                y = GambarKiriKanan(g, "Pajak", FormatAngka(t.Pajak), fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
-                y = GambarKiriKanan(g, "TOTAL", "Rp " + FormatAngka(t.TotalAkhir), fontBold, kuasHitam, kiri, y, lebar, formatKiri, formatKanan);
+                y = GambarKiriKanan(g, "Diskon", teksDiskon, fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
+                y = GambarKiriKanan(g, "Pajak", FormatAngka(t.Pajak), fontReguler, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
+                y = GambarKiriKanan(g, "TOTAL", "Rp " + FormatAngka(t.TotalAkhir), fontBold, kuasHitam, kiri, y, lebar, formatKiri, formatKanan, hanyaUkur);
 
-                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar);
+                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar, hanyaUkur);
 
                 if (t.Status == "hold")
                 {
-                    y = GambarTeksWrap(g, "Status: BELUM LUNAS (HOLD)", fontBold, kuasHitam, kiri, y, lebar, formatTengah);
+                    y = GambarTeksWrap(g, "Status: BELUM LUNAS (HOLD)", fontBold, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
                 }
                 else
                 {
@@ -219,7 +190,8 @@ namespace OmniPos.Forms
                         y,
                         lebar,
                         formatKiri,
-                        formatKanan);
+                        formatKanan,
+                        hanyaUkur);
                     y = GambarKiriKanan(
                         g,
                         "Uang Bayar",
@@ -230,7 +202,8 @@ namespace OmniPos.Forms
                         y,
                         lebar,
                         formatKiri,
-                        formatKanan);
+                        formatKanan,
+                        hanyaUkur);
                     y = GambarKiriKanan(
                         g,
                         "Kembalian",
@@ -241,13 +214,16 @@ namespace OmniPos.Forms
                         y,
                         lebar,
                         formatKiri,
-                        formatKanan);
+                        formatKanan,
+                        hanyaUkur);
                 }
 
-                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar);
+                y = GambarGarisPemisah(g, penaPutus, kiri, y, lebar, hanyaUkur);
                 y += 4F;
-                GambarTeksWrap(g, "Terima kasih atas kunjungan Anda", fontReguler, kuasHitam, kiri, y, lebar, formatTengah);
+                y = GambarTeksWrap(g, "Terima kasih atas kunjungan Anda", fontReguler, kuasHitam, kiri, y, lebar, formatTengah, hanyaUkur);
             }
+
+            return y;
         }
 
         private float GambarTeksWrap(
@@ -258,13 +234,19 @@ namespace OmniPos.Forms
             float kiri,
             float y,
             float lebar,
-            StringFormat format)
+            StringFormat format,
+            bool hanyaUkur)
         {
             string isi = teks ?? string.Empty;
-            SizeF ukuran = g.MeasureString(isi, font, (int)lebar, format);
-            float tinggi = ukuran.Height < font.GetHeight(g) ? font.GetHeight(g) : ukuran.Height;
-            RectangleF area = new RectangleF(kiri, y, lebar, tinggi + 2F);
-            g.DrawString(isi, font, kuas, area, format);
+            SizeF ukuran = g.MeasureString(isi, font, new SizeF(lebar, 100000F), format);
+            float tinggi = (float)Math.Ceiling(Math.Max(font.GetHeight(g), ukuran.Height));
+
+            if (!hanyaUkur)
+            {
+                RectangleF area = new RectangleF(kiri, y, lebar, tinggi + 2F);
+                g.DrawString(isi, font, kuas, area, format);
+            }
+
             return y + tinggi + 2F;
         }
 
@@ -278,7 +260,8 @@ namespace OmniPos.Forms
             float y,
             float lebar,
             StringFormat formatKiri,
-            StringFormat formatKanan)
+            StringFormat formatKanan,
+            bool hanyaUkur)
         {
             string kiriAman = teksKiri ?? string.Empty;
             string kananAman = teksKanan ?? string.Empty;
@@ -289,20 +272,28 @@ namespace OmniPos.Forms
 
             if (ukuranKiri.Width + ukuranKanan.Width + 6F <= lebar)
             {
-                RectangleF area = new RectangleF(kiri, y, lebar, tinggiBaris);
-                g.DrawString(kiriAman, font, kuas, area, formatKiri);
-                g.DrawString(kananAman, font, kuas, area, formatKanan);
+                if (!hanyaUkur)
+                {
+                    RectangleF area = new RectangleF(kiri, y, lebar, tinggiBaris);
+                    g.DrawString(kiriAman, font, kuas, area, formatKiri);
+                    g.DrawString(kananAman, font, kuas, area, formatKanan);
+                }
+
                 return y + tinggiBaris;
             }
 
-            y = GambarTeksWrap(g, kiriAman, font, kuas, kiri, y, lebar, formatKiri);
-            return GambarTeksWrap(g, kananAman, font, kuas, kiri, y, lebar, formatKanan);
+            y = GambarTeksWrap(g, kiriAman, font, kuas, kiri, y, lebar, formatKiri, hanyaUkur);
+            return GambarTeksWrap(g, kananAman, font, kuas, kiri, y, lebar, formatKanan, hanyaUkur);
         }
 
-        private float GambarGarisPemisah(Graphics g, Pen pena, float kiri, float y, float lebar)
+        private float GambarGarisPemisah(Graphics g, Pen pena, float kiri, float y, float lebar, bool hanyaUkur)
         {
             float yGaris = y + 4F;
-            g.DrawLine(pena, kiri, yGaris, kiri + lebar, yGaris);
+            if (!hanyaUkur)
+            {
+                g.DrawLine(pena, kiri, yGaris, kiri + lebar, yGaris);
+            }
+
             return yGaris + 5F;
         }
 

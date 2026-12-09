@@ -35,7 +35,10 @@ namespace OmniPos.Repositories
         private class InfoHeaderHold
         {
             public int Id { get; set; }
+            public string NomorNota { get; set; }
             public int BranchId { get; set; }
+            public int UserId { get; set; }
+            public DateTime Waktu { get; set; }
             public decimal Subtotal { get; set; }
             public string Status { get; set; }
         }
@@ -45,7 +48,33 @@ namespace OmniPos.Repositories
             public int Id { get; set; }
             public string NomorNota { get; set; }
             public int BranchId { get; set; }
+            public int UserId { get; set; }
+            public int? CustomerId { get; set; }
+            public int? ShiftId { get; set; }
+            public DateTime Waktu { get; set; }
+            public decimal Subtotal { get; set; }
+            public decimal Diskon { get; set; }
+            public decimal Pajak { get; set; }
+            public decimal TotalAkhir { get; set; }
+            public decimal UangBayar { get; set; }
+            public decimal Kembalian { get; set; }
+            public string TipeBayar { get; set; }
             public string Status { get; set; }
+            public string LabelMejaPelanggan { get; set; }
+        }
+
+        public User AmbilPenggunaLive(int userId)
+        {
+            if (userId <= 0)
+            {
+                return null;
+            }
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            {
+                koneksi.Open();
+                return AmbilPenggunaLive(koneksi, null, userId);
+            }
         }
 
         public List<ProdukKasir> AmbilProdukAktif(
@@ -351,6 +380,7 @@ namespace OmniPos.Repositories
             DateTime waktu)
         {
             int transactionId;
+            Transaksi fallback = null;
 
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             {
@@ -360,17 +390,48 @@ namespace OmniPos.Repositories
                 {
                     try
                     {
-                        int? shiftId = AmbilShiftAktifId(koneksi, transaksi, pengguna.Id);
+                        User penggunaLive = ValidasiPenggunaLive(koneksi, transaksi, pengguna != null ? pengguna.Id : 0);
 
-                        if (pengaturan.EnableShift && !shiftId.HasValue)
+                        int cabangEfektif;
+                        if (penggunaLive.Role != "super_admin")
+                        {
+                            if (!penggunaLive.BranchId.HasValue || penggunaLive.BranchId.Value <= 0)
+                            {
+                                throw new InvalidOperationException("Akun pengguna belum terhubung ke cabang mana pun.");
+                            }
+
+                            if (permintaan.BranchId > 0 && permintaan.BranchId != penggunaLive.BranchId.Value)
+                            {
+                                throw new InvalidOperationException("Akun Anda tidak memiliki akses ke cabang transaksi ini.");
+                            }
+
+                            cabangEfektif = penggunaLive.BranchId.Value;
+                        }
+                        else
+                        {
+                            cabangEfektif = permintaan.BranchId;
+                            if (cabangEfektif <= 0)
+                            {
+                                throw new InvalidOperationException("Pilih cabang terlebih dahulu.");
+                            }
+                        }
+
+                        PengaturanAplikasi aturanLive = AmbilPengaturanLive(koneksi, transaksi);
+
+                        int? shiftId = AmbilShiftAktifId(koneksi, transaksi, penggunaLive.Id, cabangEfektif);
+
+                        if (aturanLive.EnableShift && !shiftId.HasValue)
                         {
                             throw new InvalidOperationException(
                                 "Anda belum membuka shift kasir. Silakan buka shift terlebih dahulu di menu Shift Kasir.");
                         }
 
+                        string namaCabang = KunciCabangShared(koneksi, transaksi, cabangEfektif);
+
+                        string namaPelanggan = "";
                         if (permintaan.CustomerId.HasValue)
                         {
-                            ValidasiPelangganAktif(koneksi, transaksi, permintaan.CustomerId.Value, permintaan.BranchId);
+                            namaPelanggan = ValidasiPelangganAktif(koneksi, transaksi, permintaan.CustomerId.Value, cabangEfektif);
                         }
 
                         List<ItemKeranjang> itemGabungan = GabungkanItemDuplikat(permintaan.Items);
@@ -380,6 +441,16 @@ namespace OmniPos.Repositories
 
                         foreach (ItemKeranjang item in itemGabungan)
                         {
+                            if (item.Qty < 1m)
+                            {
+                                throw new InvalidOperationException("Jumlah item minimal 1.");
+                            }
+
+                            if (item.Qty != Math.Round(item.Qty, 2, MidpointRounding.AwayFromZero))
+                            {
+                                throw new InvalidOperationException("Jumlah item maksimal memiliki 2 angka di belakang koma.");
+                            }
+
                             ProdukKasir produk = AmbilDanKunciProduk(koneksi, transaksi, item.ProductId);
 
                             if (produk == null)
@@ -392,16 +463,24 @@ namespace OmniPos.Repositories
                                 throw new InvalidOperationException("Produk '" + produk.NamaProduk + "' sedang tidak aktif.");
                             }
 
-                            if (produk.BranchId != permintaan.BranchId)
+                            if (produk.BranchId != cabangEfektif)
                             {
                                 throw new InvalidOperationException(
                                     "Produk '" + produk.NamaProduk + "' bukan milik cabang transaksi ini.");
                             }
 
+                            ValidasiFiturProdukAktif(aturanLive, produk);
+
+                            if (produk.Tipe == "retail" && item.Qty != decimal.Truncate(item.Qty))
+                            {
+                                throw new InvalidOperationException(
+                                    "Jumlah produk retail '" + produk.NamaProduk + "' harus berupa bilangan bulat.");
+                            }
+
                             List<ResepItem> resep = new List<ResepItem>();
                             decimal hppSatuan = produk.HppManual;
 
-                            if (produk.Tipe == "fnb" && pengaturan.EnableRecipeBom)
+                            if (produk.Tipe == "fnb" && aturanLive.EnableRecipeBom)
                             {
                                 resep = AmbilResepProduk(koneksi, transaksi, produk.Id);
 
@@ -435,12 +514,14 @@ namespace OmniPos.Repositories
                             daftarItemDiproses.Add(diproses);
                         }
 
-                        if (permintaan.Diskon < 0m || permintaan.Diskon > subtotal)
+                        decimal diskon = Math.Round(permintaan.Diskon, 2, MidpointRounding.AwayFromZero);
+
+                        if (diskon < 0m || diskon > subtotal)
                         {
                             throw new InvalidOperationException("Diskon tidak boleh negatif atau melebihi subtotal.");
                         }
 
-                        decimal dpp = subtotal - permintaan.Diskon;
+                        decimal dpp = subtotal - diskon;
                         decimal pajak = Math.Round(dpp * permintaan.PersenPajak / 100m, 2, MidpointRounding.AwayFromZero);
                         decimal totalAkhir = dpp + pajak;
 
@@ -463,12 +544,14 @@ namespace OmniPos.Repositories
 
                             if (tipeBayar == "cash")
                             {
-                                if (permintaan.UangBayar < totalAkhir)
+                                decimal uangBayarInput = Math.Round(permintaan.UangBayar, 2, MidpointRounding.AwayFromZero);
+
+                                if (uangBayarInput < totalAkhir)
                                 {
                                     throw new InvalidOperationException("Uang bayar kurang dari total tagihan.");
                                 }
 
-                                uangBayar = permintaan.UangBayar;
+                                uangBayar = uangBayarInput;
                                 kembalian = uangBayar - totalAkhir;
                             }
                             else
@@ -478,19 +561,19 @@ namespace OmniPos.Repositories
                             }
                         }
 
-                        string nomorNota = BuatNomorNotaBaru(koneksi, transaksi, permintaan.BranchId, waktu);
+                        string nomorNota = BuatNomorNotaBaru(koneksi, transaksi, cabangEfektif, waktu);
 
                         transactionId = InsertHeaderTransaksi(
                             koneksi,
                             transaksi,
                             nomorNota,
-                            permintaan.BranchId,
-                            pengguna.Id,
+                            cabangEfektif,
+                            penggunaLive.Id,
                             permintaan.CustomerId,
                             shiftId,
                             waktu,
                             subtotal,
-                            permintaan.Diskon,
+                            diskon,
                             pajak,
                             totalAkhir,
                             uangBayar,
@@ -505,22 +588,46 @@ namespace OmniPos.Repositories
                             PotongStokItem(
                                 koneksi,
                                 transaksi,
-                                permintaan.BranchId,
-                                pengguna.Id,
+                                cabangEfektif,
+                                penggunaLive.Id,
                                 transactionId,
                                 nomorNota,
                                 waktu,
-                                pengaturan.EnableRecipeBom,
+                                aturanLive.EnableRecipeBom,
                                 item);
                         }
 
-                        if (pengaturan.EnableService && adaItemServis)
+                        string nomorAntreanServis = "";
+                        if (aturanLive.EnableService && adaItemServis)
                         {
-                            string nomorAntrean = BuatNomorAntreanServis(koneksi, transaksi, permintaan.BranchId, waktu);
-                            InsertServiceJob(koneksi, transaksi, transactionId, permintaan.BranchId, nomorAntrean, waktu);
+                            nomorAntreanServis = BuatNomorAntreanServis(koneksi, transaksi, cabangEfektif, waktu);
+                            InsertServiceJob(koneksi, transaksi, transactionId, cabangEfektif, nomorAntreanServis, waktu);
                         }
 
                         transaksi.Commit();
+
+                        fallback = BangunTransaksiFallback(
+                            transactionId,
+                            nomorNota,
+                            cabangEfektif,
+                            namaCabang,
+                            penggunaLive.Id,
+                            penggunaLive.NamaLengkap,
+                            permintaan.CustomerId,
+                            namaPelanggan,
+                            shiftId,
+                            waktu,
+                            subtotal,
+                            diskon,
+                            pajak,
+                            totalAkhir,
+                            uangBayar,
+                            kembalian,
+                            tipeBayar,
+                            statusNota,
+                            permintaan.LabelMejaPelanggan,
+                            nomorAntreanServis,
+                            daftarItemDiproses);
                     }
                     catch
                     {
@@ -530,7 +637,20 @@ namespace OmniPos.Repositories
                 }
             }
 
-            return AmbilDetailTransaksi(transactionId);
+            try
+            {
+                Transaksi lengkap = AmbilDetailTransaksi(transactionId);
+                if (lengkap != null)
+                {
+                    return lengkap;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Post-commit AmbilDetailTransaksi gagal: " + ex.Message);
+            }
+
+            return fallback;
         }
 
         public Transaksi LunasiHold(
@@ -538,6 +658,8 @@ namespace OmniPos.Repositories
             PengaturanAplikasi pengaturan,
             PermintaanPelunasanHold permintaan)
         {
+            Transaksi fallback = null;
+
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             {
                 koneksi.Open();
@@ -546,6 +668,9 @@ namespace OmniPos.Repositories
                 {
                     try
                     {
+                        User penggunaLive = ValidasiPenggunaLive(koneksi, transaksi, pengguna != null ? pengguna.Id : 0);
+                        PengaturanAplikasi aturanLive = AmbilPengaturanLive(koneksi, transaksi);
+
                         InfoHeaderHold header = AmbilDanKunciHeaderHold(koneksi, transaksi, permintaan.TransactionId);
 
                         if (header == null)
@@ -558,33 +683,38 @@ namespace OmniPos.Repositories
                             throw new InvalidOperationException("Nota ini bukan berstatus hold sehingga tidak bisa dilunasi.");
                         }
 
-                        if (pengguna.Role != "super_admin")
+                        if (penggunaLive.Role != "super_admin")
                         {
-                            if (!pengguna.BranchId.HasValue || header.BranchId != pengguna.BranchId.Value)
+                            if (!penggunaLive.BranchId.HasValue || header.BranchId != penggunaLive.BranchId.Value)
                             {
                                 throw new InvalidOperationException("Anda tidak memiliki akses melunasi nota cabang lain.");
                             }
                         }
 
-                        int? shiftId = AmbilShiftAktifId(koneksi, transaksi, pengguna.Id);
+                        int? shiftId = AmbilShiftAktifId(koneksi, transaksi, penggunaLive.Id, header.BranchId);
 
-                        if (pengaturan.EnableShift && !shiftId.HasValue)
+                        if (aturanLive.EnableShift && !shiftId.HasValue)
                         {
                             throw new InvalidOperationException(
                                 "Anda belum membuka shift kasir. Silakan buka shift terlebih dahulu di menu Shift Kasir.");
                         }
 
+                        string namaCabang = KunciCabangShared(koneksi, transaksi, header.BranchId);
+
+                        string namaPelanggan = "";
                         if (permintaan.CustomerId.HasValue)
                         {
-                            ValidasiPelangganAktif(koneksi, transaksi, permintaan.CustomerId.Value, header.BranchId);
+                            namaPelanggan = ValidasiPelangganAktif(koneksi, transaksi, permintaan.CustomerId.Value, header.BranchId);
                         }
 
-                        if (permintaan.Diskon < 0m || permintaan.Diskon > header.Subtotal)
+                        decimal diskon = Math.Round(permintaan.Diskon, 2, MidpointRounding.AwayFromZero);
+
+                        if (diskon < 0m || diskon > header.Subtotal)
                         {
                             throw new InvalidOperationException("Diskon tidak boleh negatif atau melebihi subtotal.");
                         }
 
-                        decimal dpp = header.Subtotal - permintaan.Diskon;
+                        decimal dpp = header.Subtotal - diskon;
                         decimal pajak = Math.Round(dpp * permintaan.PersenPajak / 100m, 2, MidpointRounding.AwayFromZero);
                         decimal totalAkhir = dpp + pajak;
 
@@ -593,12 +723,14 @@ namespace OmniPos.Repositories
 
                         if (permintaan.TipeBayar == "cash")
                         {
-                            if (permintaan.UangBayar < totalAkhir)
+                            decimal uangBayarInput = Math.Round(permintaan.UangBayar, 2, MidpointRounding.AwayFromZero);
+
+                            if (uangBayarInput < totalAkhir)
                             {
                                 throw new InvalidOperationException("Uang bayar kurang dari total tagihan.");
                             }
 
-                            uangBayar = permintaan.UangBayar;
+                            uangBayar = uangBayarInput;
                             kembalian = uangBayar - totalAkhir;
                         }
                         else
@@ -620,7 +752,7 @@ namespace OmniPos.Repositories
                             perintah.Parameters.AddWithValue("@shiftId", shiftId.HasValue ? (object)shiftId.Value : DBNull.Value);
                             perintah.Parameters.AddWithValue("@customerId", permintaan.CustomerId.HasValue ? (object)permintaan.CustomerId.Value : DBNull.Value);
                             perintah.Parameters.AddWithValue("@label", NormalizeNullableText(permintaan.LabelMejaPelanggan));
-                            perintah.Parameters.AddWithValue("@diskon", permintaan.Diskon);
+                            perintah.Parameters.AddWithValue("@diskon", diskon);
                             perintah.Parameters.AddWithValue("@pajak", pajak);
                             perintah.Parameters.AddWithValue("@totalAkhir", totalAkhir);
                             perintah.Parameters.AddWithValue("@tipeBayar", permintaan.TipeBayar);
@@ -631,6 +763,29 @@ namespace OmniPos.Repositories
                         }
 
                         transaksi.Commit();
+
+                        fallback = BangunTransaksiFallback(
+                            header.Id,
+                            header.NomorNota,
+                            header.BranchId,
+                            namaCabang,
+                            penggunaLive.Id,
+                            penggunaLive.NamaLengkap,
+                            permintaan.CustomerId,
+                            namaPelanggan,
+                            shiftId,
+                            header.Waktu,
+                            header.Subtotal,
+                            diskon,
+                            pajak,
+                            totalAkhir,
+                            uangBayar,
+                            kembalian,
+                            permintaan.TipeBayar,
+                            "paid",
+                            permintaan.LabelMejaPelanggan,
+                            "",
+                            null);
                     }
                     catch
                     {
@@ -640,11 +795,26 @@ namespace OmniPos.Repositories
                 }
             }
 
-            return AmbilDetailTransaksi(permintaan.TransactionId);
+            try
+            {
+                Transaksi lengkap = AmbilDetailTransaksi(permintaan.TransactionId);
+                if (lengkap != null)
+                {
+                    return lengkap;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Post-commit AmbilDetailTransaksi gagal: " + ex.Message);
+            }
+
+            return fallback;
         }
 
         public Transaksi VoidTransaksi(User pengguna, int transactionId, DateTime waktu)
         {
+            Transaksi fallback = null;
+
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             {
                 koneksi.Open();
@@ -653,6 +823,8 @@ namespace OmniPos.Repositories
                 {
                     try
                     {
+                        User penggunaLive = ValidasiPenggunaLive(koneksi, transaksi, pengguna != null ? pengguna.Id : 0);
+
                         InfoHeaderVoid header = AmbilDanKunciHeaderVoid(koneksi, transaksi, transactionId);
 
                         if (header == null)
@@ -665,22 +837,43 @@ namespace OmniPos.Repositories
                             throw new InvalidOperationException("Transaksi ini sudah berstatus void.");
                         }
 
-                        if (pengguna.Role != "super_admin")
+                        if (penggunaLive.Role != "super_admin")
                         {
-                            if (!pengguna.BranchId.HasValue || header.BranchId != pengguna.BranchId.Value)
+                            if (!penggunaLive.BranchId.HasValue || header.BranchId != penggunaLive.BranchId.Value)
                             {
                                 throw new InvalidOperationException(
                                     "Anda tidak memiliki akses untuk membatalkan transaksi cabang lain.");
                             }
                         }
 
-                        if (header.Status == "paid" && pengguna.Role == "cashier")
+                        if (header.Status == "paid" && penggunaLive.Role == "cashier")
                         {
                             throw new InvalidOperationException(
                                 "Kasir tidak memiliki izin untuk membatalkan (void) nota yang sudah lunas. Hubungi Branch Manager atau Super Admin.");
                         }
 
+                        if (header.Status == "paid" && header.ShiftId.HasValue)
+                        {
+                            string statusShift = AmbilStatusShiftTerkunci(koneksi, transaksi, header.ShiftId.Value);
+                            if (statusShift == "closed")
+                            {
+                                throw new InvalidOperationException(
+                                    "Transaksi lunas pada shift yang sudah ditutup tidak dapat dibatalkan (void) karena snapshot rekonsiliasi shift sudah final.");
+                            }
+                        }
+
+                        string namaCabang = KunciCabangShared(koneksi, transaksi, header.BranchId);
+
                         List<MutasiKeluar> mutasiAsli = AmbilMutasiPenjualan(koneksi, transaksi, transactionId);
+                        mutasiAsli.Sort(delegate (MutasiKeluar kiri, MutasiKeluar kanan)
+                        {
+                            if (kiri.TipeItem != kanan.TipeItem)
+                            {
+                                return kiri.TipeItem == "product" ? -1 : 1;
+                            }
+
+                            return kiri.ItemId.CompareTo(kanan.ItemId);
+                        });
 
                         foreach (MutasiKeluar mutasi in mutasiAsli)
                         {
@@ -688,7 +881,7 @@ namespace OmniPos.Repositories
                                 koneksi,
                                 transaksi,
                                 header.BranchId,
-                                pengguna.Id,
+                                penggunaLive.Id,
                                 transactionId,
                                 header.NomorNota,
                                 waktu,
@@ -703,7 +896,40 @@ namespace OmniPos.Repositories
                             perintah.ExecuteNonQuery();
                         }
 
+                        const string queryBatalServis =
+                            "UPDATE service_jobs SET status = 'batal' " +
+                            "WHERE transaction_id = @transactionId AND status NOT IN ('diambil', 'batal')";
+
+                        using (MySqlCommand perintahServis = new MySqlCommand(queryBatalServis, koneksi, transaksi))
+                        {
+                            perintahServis.Parameters.AddWithValue("@transactionId", transactionId);
+                            perintahServis.ExecuteNonQuery();
+                        }
+
                         transaksi.Commit();
+
+                        fallback = BangunTransaksiFallback(
+                            header.Id,
+                            header.NomorNota,
+                            header.BranchId,
+                            namaCabang,
+                            header.UserId,
+                            penggunaLive.NamaLengkap,
+                            header.CustomerId,
+                            "",
+                            header.ShiftId,
+                            header.Waktu,
+                            header.Subtotal,
+                            header.Diskon,
+                            header.Pajak,
+                            header.TotalAkhir,
+                            header.UangBayar,
+                            header.Kembalian,
+                            header.TipeBayar,
+                            "void",
+                            header.LabelMejaPelanggan,
+                            "",
+                            null);
                     }
                     catch
                     {
@@ -713,7 +939,20 @@ namespace OmniPos.Repositories
                 }
             }
 
-            return AmbilDetailTransaksi(transactionId);
+            try
+            {
+                Transaksi lengkap = AmbilDetailTransaksi(transactionId);
+                if (lengkap != null)
+                {
+                    return lengkap;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Post-commit AmbilDetailTransaksi gagal: " + ex.Message);
+            }
+
+            return fallback;
         }
 
         private string BangunKlausaTipe(bool enableRetail, bool enableFnb, bool enableService)
@@ -776,16 +1015,153 @@ namespace OmniPos.Repositories
             return t;
         }
 
-        private int? AmbilShiftAktifId(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
+        private User AmbilPenggunaLive(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
         {
             const string query =
-                "SELECT id FROM shifts " +
-                "WHERE user_id = @userId AND status = 'open' " +
-                "ORDER BY waktu_buka DESC LIMIT 1";
+                "SELECT id, branch_id, nama_lengkap, role, is_active " +
+                "FROM users WHERE id = @userId LIMIT 1";
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
                 perintah.Parameters.AddWithValue("@userId", userId);
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    if (!pembaca.Read())
+                    {
+                        return null;
+                    }
+
+                    User pengguna = new User();
+                    pengguna.Id = pembaca.GetInt32("id");
+                    int idxBranch = pembaca.GetOrdinal("branch_id");
+                    pengguna.BranchId = pembaca.IsDBNull(idxBranch) ? (int?)null : pembaca.GetInt32(idxBranch);
+                    pengguna.NamaLengkap = pembaca.GetString("nama_lengkap");
+                    pengguna.Role = pembaca.GetString("role");
+                    pengguna.IsActive = pembaca.GetBoolean("is_active");
+                    return pengguna;
+                }
+            }
+        }
+
+        private User ValidasiPenggunaLive(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
+        {
+            User live = AmbilPenggunaLive(koneksi, transaksi, userId);
+
+            if (live == null || !live.IsActive)
+            {
+                throw new InvalidOperationException("Akun pengguna tidak aktif atau tidak ditemukan. Silakan login ulang.");
+            }
+
+            if (live.Role != "super_admin" && live.Role != "branch_manager" && live.Role != "cashier")
+            {
+                throw new InvalidOperationException("Pengguna tidak memiliki hak akses transaksi kasir.");
+            }
+
+            return live;
+        }
+
+        private PengaturanAplikasi AmbilPengaturanLive(MySqlConnection koneksi, MySqlTransaction transaksi)
+        {
+            const string query =
+                "SELECT setting_key, setting_value FROM app_config " +
+                "WHERE setting_key IN ('enable_retail', 'enable_fnb', 'enable_recipe_bom', 'enable_service', 'enable_shift')";
+
+            Dictionary<string, string> nilai = new Dictionary<string, string>();
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            using (MySqlDataReader pembaca = perintah.ExecuteReader())
+            {
+                while (pembaca.Read())
+                {
+                    string kunci = pembaca.GetString("setting_key");
+                    int idxVal = pembaca.GetOrdinal("setting_value");
+                    nilai[kunci] = pembaca.IsDBNull(idxVal) ? "" : pembaca.GetString(idxVal);
+                }
+            }
+
+            PengaturanAplikasi aturan = new PengaturanAplikasi();
+            aturan.EnableRetail = BacaFlagConfig(nilai, "enable_retail");
+            aturan.EnableFnb = BacaFlagConfig(nilai, "enable_fnb");
+            aturan.EnableRecipeBom = BacaFlagConfig(nilai, "enable_recipe_bom");
+            aturan.EnableService = BacaFlagConfig(nilai, "enable_service");
+            aturan.EnableShift = BacaFlagConfig(nilai, "enable_shift");
+            return aturan;
+        }
+
+        private bool BacaFlagConfig(Dictionary<string, string> nilai, string kunci)
+        {
+            string isi;
+            if (nilai.TryGetValue(kunci, out isi))
+            {
+                return isi == "1";
+            }
+
+            return true;
+        }
+
+        private void ValidasiFiturProdukAktif(PengaturanAplikasi aturan, ProdukKasir produk)
+        {
+            if (produk.Tipe == "retail" && !aturan.EnableRetail)
+            {
+                throw new InvalidOperationException(
+                    "Fitur Retail sedang dinonaktifkan sehingga produk '" + produk.NamaProduk + "' tidak dapat dijual.");
+            }
+
+            if (produk.Tipe == "fnb" && !aturan.EnableFnb)
+            {
+                throw new InvalidOperationException(
+                    "Fitur F&B sedang dinonaktifkan sehingga produk '" + produk.NamaProduk + "' tidak dapat dijual.");
+            }
+
+            if (produk.Tipe == "service" && !aturan.EnableService)
+            {
+                throw new InvalidOperationException(
+                    "Fitur Jasa/Servis sedang dinonaktifkan sehingga layanan '" + produk.NamaProduk + "' tidak dapat dijual.");
+            }
+        }
+
+        private string KunciCabangShared(MySqlConnection koneksi, MySqlTransaction transaksi, int branchId)
+        {
+            const string query = "SELECT nama_cabang FROM branches WHERE id = @branchId LIMIT 1 LOCK IN SHARE MODE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                object hasil = perintah.ExecuteScalar();
+
+                if (hasil == null || hasil == DBNull.Value)
+                {
+                    throw new InvalidOperationException("Cabang transaksi tidak ditemukan.");
+                }
+
+                return hasil.ToString();
+            }
+        }
+
+        private string AmbilStatusShiftTerkunci(MySqlConnection koneksi, MySqlTransaction transaksi, int shiftId)
+        {
+            const string query = "SELECT status FROM shifts WHERE id = @shiftId LIMIT 1 FOR UPDATE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@shiftId", shiftId);
+                object hasil = perintah.ExecuteScalar();
+                return hasil == null || hasil == DBNull.Value ? "" : hasil.ToString();
+            }
+        }
+
+        private int? AmbilShiftAktifId(MySqlConnection koneksi, MySqlTransaction transaksi, int userId, int branchId)
+        {
+            const string query =
+                "SELECT id FROM shifts " +
+                "WHERE user_id = @userId AND branch_id = @branchId AND status = 'open' " +
+                "ORDER BY waktu_buka DESC LIMIT 1 FOR UPDATE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@userId", userId);
+                perintah.Parameters.AddWithValue("@branchId", branchId);
                 object hasil = perintah.ExecuteScalar();
 
                 if (hasil == null || hasil == DBNull.Value)
@@ -797,27 +1173,29 @@ namespace OmniPos.Repositories
             }
         }
 
-        private void ValidasiPelangganAktif(
+        private string ValidasiPelangganAktif(
             MySqlConnection koneksi,
             MySqlTransaction transaksi,
             int customerId,
             int branchId)
         {
             const string query =
-                "SELECT COUNT(*) FROM customers " +
-                "WHERE id = @customerId AND branch_id = @branchId AND is_active = 1";
+                "SELECT nama FROM customers " +
+                "WHERE id = @customerId AND branch_id = @branchId AND is_active = 1 LIMIT 1";
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
                 perintah.Parameters.AddWithValue("@customerId", customerId);
                 perintah.Parameters.AddWithValue("@branchId", branchId);
-                int jumlah = Convert.ToInt32(perintah.ExecuteScalar());
+                object hasil = perintah.ExecuteScalar();
 
-                if (jumlah == 0)
+                if (hasil == null || hasil == DBNull.Value)
                 {
                     throw new InvalidOperationException(
                         "Pelanggan yang dipilih tidak ditemukan atau tidak aktif di cabang ini.");
                 }
+
+                return hasil.ToString();
             }
         }
 
@@ -845,6 +1223,77 @@ namespace OmniPos.Repositories
                     salinan.Subtotal = item.Subtotal;
                     indeks[item.ProductId] = salinan;
                     hasil.Add(salinan);
+                }
+            }
+
+            hasil.Sort(delegate (ItemKeranjang kiri, ItemKeranjang kanan)
+            {
+                return kiri.ProductId.CompareTo(kanan.ProductId);
+            });
+
+            return hasil;
+        }
+
+        private Transaksi BangunTransaksiFallback(
+            int id,
+            string nomorNota,
+            int branchId,
+            string namaCabang,
+            int userId,
+            string namaKasir,
+            int? customerId,
+            string namaPelanggan,
+            int? shiftId,
+            DateTime waktu,
+            decimal subtotal,
+            decimal diskon,
+            decimal pajak,
+            decimal totalAkhir,
+            decimal uangBayar,
+            decimal kembalian,
+            string tipeBayar,
+            string status,
+            string labelMejaPelanggan,
+            string nomorAntreanServis,
+            List<ItemDiproses> daftarItem)
+        {
+            Transaksi hasil = new Transaksi();
+            hasil.Id = id;
+            hasil.NomorNota = nomorNota ?? "";
+            hasil.BranchId = branchId;
+            hasil.NamaCabang = namaCabang ?? "";
+            hasil.UserId = userId;
+            hasil.NamaKasir = namaKasir ?? "";
+            hasil.CustomerId = customerId;
+            hasil.NamaPelanggan = namaPelanggan ?? "";
+            hasil.ShiftId = shiftId;
+            hasil.Waktu = waktu;
+            hasil.Subtotal = subtotal;
+            hasil.Diskon = diskon;
+            hasil.Pajak = pajak;
+            hasil.TotalAkhir = totalAkhir;
+            hasil.UangBayar = uangBayar;
+            hasil.Kembalian = kembalian;
+            hasil.TipeBayar = tipeBayar ?? "cash";
+            hasil.Status = status ?? "";
+            hasil.LabelMejaPelanggan = string.IsNullOrWhiteSpace(labelMejaPelanggan) ? "" : labelMejaPelanggan.Trim();
+            hasil.NomorAntreanServis = nomorAntreanServis ?? "";
+
+            if (daftarItem != null)
+            {
+                foreach (ItemDiproses item in daftarItem)
+                {
+                    TransaksiDetail d = new TransaksiDetail();
+                    d.TransactionId = id;
+                    d.ProductId = item.Produk.Id;
+                    d.KodeItem = item.Produk.KodeItem;
+                    d.NamaProduk = item.Produk.NamaProduk;
+                    d.Tipe = item.Produk.Tipe;
+                    d.Qty = item.Qty;
+                    d.HargaSatuan = item.Produk.HargaJual;
+                    d.HppSatuan = item.HppSatuan;
+                    d.Subtotal = item.Subtotal;
+                    hasil.Details.Add(d);
                 }
             }
 
@@ -893,7 +1342,7 @@ namespace OmniPos.Repositories
                 "FROM product_recipes pr " +
                 "INNER JOIN raw_materials rm ON rm.id = pr.raw_material_id " +
                 "WHERE pr.product_id = @productId " +
-                "ORDER BY pr.id ASC";
+                "ORDER BY pr.raw_material_id ASC";
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
@@ -1246,7 +1695,7 @@ namespace OmniPos.Repositories
             int transactionId)
         {
             const string query =
-                "SELECT id, branch_id, subtotal, status " +
+                "SELECT id, nomor_nota, branch_id, user_id, waktu, subtotal, status " +
                 "FROM transactions WHERE id = @id FOR UPDATE";
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
@@ -1262,7 +1711,10 @@ namespace OmniPos.Repositories
 
                     InfoHeaderHold info = new InfoHeaderHold();
                     info.Id = pembaca.GetInt32("id");
+                    info.NomorNota = pembaca.GetString("nomor_nota");
                     info.BranchId = pembaca.GetInt32("branch_id");
+                    info.UserId = pembaca.GetInt32("user_id");
+                    info.Waktu = pembaca.GetDateTime("waktu");
                     info.Subtotal = pembaca.GetDecimal("subtotal");
                     info.Status = pembaca.GetString("status");
                     return info;
@@ -1276,7 +1728,9 @@ namespace OmniPos.Repositories
             int transactionId)
         {
             const string query =
-                "SELECT id, nomor_nota, branch_id, status " +
+                "SELECT id, nomor_nota, branch_id, user_id, customer_id, shift_id, waktu, " +
+                "subtotal, diskon, pajak, total_akhir, uang_bayar, kembalian, tipe_bayar, " +
+                "status, label_meja_pelanggan " +
                 "FROM transactions WHERE id = @id FOR UPDATE";
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
@@ -1294,7 +1748,27 @@ namespace OmniPos.Repositories
                     info.Id = pembaca.GetInt32("id");
                     info.NomorNota = pembaca.GetString("nomor_nota");
                     info.BranchId = pembaca.GetInt32("branch_id");
+                    info.UserId = pembaca.GetInt32("user_id");
+
+                    int idxCust = pembaca.GetOrdinal("customer_id");
+                    info.CustomerId = pembaca.IsDBNull(idxCust) ? (int?)null : pembaca.GetInt32(idxCust);
+
+                    int idxShift = pembaca.GetOrdinal("shift_id");
+                    info.ShiftId = pembaca.IsDBNull(idxShift) ? (int?)null : pembaca.GetInt32(idxShift);
+
+                    info.Waktu = pembaca.GetDateTime("waktu");
+                    info.Subtotal = pembaca.GetDecimal("subtotal");
+                    info.Diskon = pembaca.GetDecimal("diskon");
+                    info.Pajak = pembaca.GetDecimal("pajak");
+                    info.TotalAkhir = pembaca.GetDecimal("total_akhir");
+                    info.UangBayar = pembaca.GetDecimal("uang_bayar");
+                    info.Kembalian = pembaca.GetDecimal("kembalian");
+                    info.TipeBayar = pembaca.GetString("tipe_bayar");
                     info.Status = pembaca.GetString("status");
+
+                    int idxLabel = pembaca.GetOrdinal("label_meja_pelanggan");
+                    info.LabelMejaPelanggan = pembaca.IsDBNull(idxLabel) ? "" : pembaca.GetString(idxLabel);
+
                     return info;
                 }
             }

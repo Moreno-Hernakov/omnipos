@@ -36,6 +36,20 @@ namespace OmniPos.Repositories
             return hasil;
         }
 
+        public User AmbilPenggunaLive(int userId)
+        {
+            if (userId <= 0)
+            {
+                return null;
+            }
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            {
+                koneksi.Open();
+                return AmbilPenggunaLive(koneksi, null, userId);
+            }
+        }
+
         public Shift AmbilShiftAktifByUser(int userId)
         {
             const string query =
@@ -44,7 +58,7 @@ namespace OmniPos.Repositories
                 "FROM shifts s " +
                 "INNER JOIN branches b ON b.id = s.branch_id " +
                 "INNER JOIN users u ON u.id = s.user_id " +
-                "WHERE s.user_id = @userId AND s.status = 'open' " +
+                "WHERE s.user_id = @userId AND s.status = 'open' AND u.is_active = 1 " +
                 "ORDER BY s.waktu_buka DESC " +
                 "LIMIT 1";
 
@@ -69,6 +83,7 @@ namespace OmniPos.Repositories
         public Shift BukaShift(int branchId, int userId, decimal modalAwal, DateTime waktuBuka)
         {
             int idBaru;
+            Shift fallback = null;
 
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             {
@@ -78,6 +93,34 @@ namespace OmniPos.Repositories
                 {
                     try
                     {
+                        User penggunaLive = ValidasiPenggunaLive(koneksi, transaksi, userId);
+
+                        if (penggunaLive.Role != "super_admin")
+                        {
+                            if (!penggunaLive.BranchId.HasValue || penggunaLive.BranchId.Value <= 0)
+                            {
+                                throw new InvalidOperationException("Akun pengguna belum terhubung ke cabang mana pun.");
+                            }
+
+                            if (branchId != penggunaLive.BranchId.Value)
+                            {
+                                throw new InvalidOperationException("Akun Anda tidak memiliki akses membuka shift di cabang ini.");
+                            }
+                        }
+
+                        if (!AmbilEnableShiftLive(koneksi, transaksi))
+                        {
+                            throw new InvalidOperationException("Fitur Shift Kasir sedang dinonaktifkan.");
+                        }
+
+                        string namaCabang = AmbilNamaCabang(koneksi, transaksi, branchId);
+                        if (namaCabang == null)
+                        {
+                            throw new InvalidOperationException("Cabang shift tidak ditemukan.");
+                        }
+
+                        decimal modalAman = Math.Round(modalAwal, 2, MidpointRounding.AwayFromZero);
+
                         const string queryCek =
                             "SELECT COUNT(*) FROM shifts WHERE user_id = @userId AND status = 'open' FOR UPDATE";
 
@@ -103,12 +146,25 @@ namespace OmniPos.Repositories
                             perintahInsert.Parameters.AddWithValue("@branchId", branchId);
                             perintahInsert.Parameters.AddWithValue("@userId", userId);
                             perintahInsert.Parameters.AddWithValue("@waktuBuka", waktuBuka);
-                            perintahInsert.Parameters.AddWithValue("@modalAwal", modalAwal);
+                            perintahInsert.Parameters.AddWithValue("@modalAwal", modalAman);
 
                             idBaru = Convert.ToInt32(perintahInsert.ExecuteScalar());
                         }
 
                         transaksi.Commit();
+
+                        fallback = new Shift();
+                        fallback.Id = idBaru;
+                        fallback.BranchId = branchId;
+                        fallback.NamaCabang = namaCabang;
+                        fallback.UserId = userId;
+                        fallback.NamaKasir = penggunaLive.NamaLengkap;
+                        fallback.WaktuBuka = waktuBuka;
+                        fallback.ModalAwal = modalAman;
+                        fallback.UangSistem = 0m;
+                        fallback.UangFisik = 0m;
+                        fallback.Selisih = 0m;
+                        fallback.Status = "open";
                     }
                     catch
                     {
@@ -118,7 +174,20 @@ namespace OmniPos.Repositories
                 }
             }
 
-            return AmbilById(idBaru);
+            try
+            {
+                Shift lengkap = AmbilById(idBaru);
+                if (lengkap != null)
+                {
+                    return lengkap;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Post-commit ShiftRepository.AmbilById gagal: " + ex.Message);
+            }
+
+            return fallback;
         }
 
         public Shift TutupShift(int shiftId, int userId, string role, int? userBranchId, decimal uangFisik, DateTime waktuTutup)
@@ -131,6 +200,7 @@ namespace OmniPos.Repositories
                 {
                     try
                     {
+                        // Kunci baris shift lebih dulu agar MVCC read view dibuat setelah checkout aktif selesai.
                         Shift shift = AmbilShiftUntukDitutup(koneksi, transaksi, shiftId);
 
                         if (shift == null)
@@ -143,7 +213,11 @@ namespace OmniPos.Repositories
                             throw new InvalidOperationException("Shift ini sudah ditutup sebelumnya.");
                         }
 
-                        ValidasiHakTutupShift(shift, userId, role, userBranchId);
+                        User penggunaLive = ValidasiPenggunaLive(koneksi, transaksi, userId);
+                        ValidasiHakTutupShift(shift, penggunaLive.Id, penggunaLive.Role, penggunaLive.BranchId);
+
+                        shift.NamaCabang = AmbilNamaCabang(koneksi, transaksi, shift.BranchId) ?? "";
+                        shift.NamaKasir = AmbilNamaPengguna(koneksi, transaksi, shift.UserId) ?? "";
 
                         decimal totalTunai = HitungTotalPembayaran(
                             koneksi,
@@ -159,8 +233,9 @@ namespace OmniPos.Repositories
                             "SELECT COALESCE(SUM(total_akhir), 0) FROM transactions " +
                             "WHERE shift_id = @shiftId AND status = 'paid' AND tipe_bayar IN ('qris', 'transfer')");
 
+                        decimal uangFisikAman = Math.Round(uangFisik, 2, MidpointRounding.AwayFromZero);
                         decimal uangSistem = shift.ModalAwal + totalTunai;
-                        decimal selisih = uangFisik - uangSistem;
+                        decimal selisih = uangFisikAman - uangSistem;
 
                         const string queryUpdate =
                             "UPDATE shifts " +
@@ -172,7 +247,7 @@ namespace OmniPos.Repositories
                         {
                             perintahUpdate.Parameters.AddWithValue("@waktuTutup", waktuTutup);
                             perintahUpdate.Parameters.AddWithValue("@uangSistem", uangSistem);
-                            perintahUpdate.Parameters.AddWithValue("@uangFisik", uangFisik);
+                            perintahUpdate.Parameters.AddWithValue("@uangFisik", uangFisikAman);
                             perintahUpdate.Parameters.AddWithValue("@selisih", selisih);
                             perintahUpdate.Parameters.AddWithValue("@id", shiftId);
                             perintahUpdate.ExecuteNonQuery();
@@ -182,7 +257,7 @@ namespace OmniPos.Repositories
 
                         shift.WaktuTutup = waktuTutup;
                         shift.UangSistem = uangSistem;
-                        shift.UangFisik = uangFisik;
+                        shift.UangFisik = uangFisikAman;
                         shift.Selisih = selisih;
                         shift.Status = "closed";
                         shift.TotalTunai = totalTunai;
@@ -287,15 +362,99 @@ namespace OmniPos.Repositories
             }
         }
 
+        private User AmbilPenggunaLive(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
+        {
+            const string query =
+                "SELECT id, branch_id, nama_lengkap, role, is_active " +
+                "FROM users WHERE id = @userId LIMIT 1";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@userId", userId);
+
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+                {
+                    if (!pembaca.Read())
+                    {
+                        return null;
+                    }
+
+                    User pengguna = new User();
+                    pengguna.Id = pembaca.GetInt32("id");
+                    int idxBranch = pembaca.GetOrdinal("branch_id");
+                    pengguna.BranchId = pembaca.IsDBNull(idxBranch) ? (int?)null : pembaca.GetInt32(idxBranch);
+                    pengguna.NamaLengkap = pembaca.GetString("nama_lengkap");
+                    pengguna.Role = pembaca.GetString("role");
+                    pengguna.IsActive = pembaca.GetBoolean("is_active");
+                    return pengguna;
+                }
+            }
+        }
+
+        private User ValidasiPenggunaLive(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
+        {
+            User live = AmbilPenggunaLive(koneksi, transaksi, userId);
+
+            if (live == null || !live.IsActive)
+            {
+                throw new InvalidOperationException("Akun pengguna tidak aktif atau tidak ditemukan. Silakan login ulang.");
+            }
+
+            if (live.Role != "super_admin" && live.Role != "branch_manager" && live.Role != "cashier")
+            {
+                throw new InvalidOperationException("Pengguna tidak memiliki hak akses shift.");
+            }
+
+            return live;
+        }
+
+        private bool AmbilEnableShiftLive(MySqlConnection koneksi, MySqlTransaction transaksi)
+        {
+            const string query =
+                "SELECT setting_value FROM app_config WHERE setting_key = 'enable_shift' LIMIT 1";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                object hasil = perintah.ExecuteScalar();
+                if (hasil == null || hasil == DBNull.Value)
+                {
+                    return true;
+                }
+
+                return hasil.ToString() == "1";
+            }
+        }
+
+        private string AmbilNamaCabang(MySqlConnection koneksi, MySqlTransaction transaksi, int branchId)
+        {
+            const string query = "SELECT nama_cabang FROM branches WHERE id = @branchId LIMIT 1";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@branchId", branchId);
+                object hasil = perintah.ExecuteScalar();
+                return hasil == null || hasil == DBNull.Value ? null : hasil.ToString();
+            }
+        }
+
+        private string AmbilNamaPengguna(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
+        {
+            const string query = "SELECT nama_lengkap FROM users WHERE id = @userId LIMIT 1";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@userId", userId);
+                object hasil = perintah.ExecuteScalar();
+                return hasil == null || hasil == DBNull.Value ? null : hasil.ToString();
+            }
+        }
+
         private Shift AmbilShiftUntukDitutup(MySqlConnection koneksi, MySqlTransaction transaksi, int shiftId)
         {
             const string query =
-                "SELECT s.id, s.branch_id, b.nama_cabang, s.user_id, u.nama_lengkap, " +
-                "s.waktu_buka, s.modal_awal, s.status " +
-                "FROM shifts s " +
-                "INNER JOIN branches b ON b.id = s.branch_id " +
-                "INNER JOIN users u ON u.id = s.user_id " +
-                "WHERE s.id = @id " +
+                "SELECT id, branch_id, user_id, waktu_buka, modal_awal, status " +
+                "FROM shifts " +
+                "WHERE id = @id " +
                 "FOR UPDATE";
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
@@ -312,9 +471,7 @@ namespace OmniPos.Repositories
                     Shift shift = new Shift();
                     shift.Id = pembaca.GetInt32("id");
                     shift.BranchId = pembaca.GetInt32("branch_id");
-                    shift.NamaCabang = pembaca.GetString("nama_cabang");
                     shift.UserId = pembaca.GetInt32("user_id");
-                    shift.NamaKasir = pembaca.GetString("nama_lengkap");
                     shift.WaktuBuka = pembaca.GetDateTime("waktu_buka");
                     shift.ModalAwal = pembaca.GetDecimal("modal_awal");
                     shift.Status = pembaca.GetString("status");

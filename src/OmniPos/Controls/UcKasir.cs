@@ -607,14 +607,21 @@ namespace OmniPos.Controls
                     : nota.Diskon;
 
                 decimal dpp = nota.Subtotal - nota.Diskon;
-                if (dpp > 0m && nota.Pajak > 0m)
+                if (dpp > 0m)
                 {
-                    decimal persen = Math.Round((nota.Pajak * 100m) / dpp, 2, MidpointRounding.AwayFromZero);
-                    numericUpDownPajak.Value = persen > 100m ? 100m : persen;
+                    if (nota.Pajak <= 0m)
+                    {
+                        numericUpDownPajak.Value = 0m;
+                    }
+                    else
+                    {
+                        decimal persen = Math.Round((nota.Pajak * 100m) / dpp, 2, MidpointRounding.AwayFromZero);
+                        numericUpDownPajak.Value = persen > 100m ? 100m : persen;
+                    }
                 }
                 else
                 {
-                    numericUpDownPajak.Value = persenPajakDefault;
+                    numericUpDownPajak.Value = 0m;
                 }
 
                 radioButtonTunai.Checked = true;
@@ -959,23 +966,26 @@ namespace OmniPos.Controls
                     return;
                 }
 
+                Transaksi dataNota = hasil.DataTransaksi;
+                string nomorNota = dataNota != null ? dataNota.NomorNota : "";
                 string infoAntrean = string.IsNullOrEmpty(hasil.NomorAntreanServis)
                     ? ""
                     : "\r\nNomor Antrean Servis: " + hasil.NomorAntreanServis;
 
+                ResetTransaksi();
+
                 DialogResult cetak = MessageBox.Show(
-                    "Tagihan " + hasil.DataTransaksi.NomorNota + " berhasil disimpan (Hold)." + infoAntrean +
+                    "Tagihan " + nomorNota + " berhasil disimpan (Hold)." + infoAntrean +
                     "\r\n\r\nCetak struk tagihan sekarang?",
                     "Simpan Tagihan Berhasil",
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Information);
 
-                if (cetak == DialogResult.Yes)
+                if (cetak == DialogResult.Yes && dataNota != null)
                 {
-                    TampilkanStruk(hasil.DataTransaksi, false);
+                    TampilkanStruk(dataNota, false);
                 }
 
-                ResetTransaksi();
                 MuatKatalog();
                 MuatStatusShift();
             }
@@ -1054,18 +1064,25 @@ namespace OmniPos.Controls
                     return;
                 }
 
+                Transaksi dataNota = hasil.DataTransaksi;
+                string nomorNota = dataNota != null ? dataNota.NomorNota : "";
                 string infoAntrean = string.IsNullOrEmpty(hasil.NomorAntreanServis)
                     ? ""
                     : "\r\nNomor Antrean Servis: " + hasil.NomorAntreanServis;
 
+                ResetTransaksi();
+
                 MessageBox.Show(
-                    "Transaksi " + hasil.DataTransaksi.NomorNota + " berhasil dibayar." + infoAntrean,
+                    "Transaksi " + nomorNota + " berhasil dibayar." + infoAntrean,
                     "Transaksi Berhasil",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
 
-                TampilkanStruk(hasil.DataTransaksi, false);
-                ResetTransaksi();
+                if (dataNota != null)
+                {
+                    TampilkanStruk(dataNota, false);
+                }
+
                 MuatKatalog();
                 MuatStatusShift();
             }

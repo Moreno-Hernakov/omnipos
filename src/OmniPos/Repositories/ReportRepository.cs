@@ -201,22 +201,6 @@ namespace OmniPos.Repositories
         // ---------- Rekap shift ----------
         public DataTable AmbilRekapShift(DateTime dari, DateTime sampaiAkhir, int? branchId, int? userId)
         {
-            DataTable tabel = new DataTable();
-            tabel.Columns.Add("nama_cabang", typeof(string));
-            tabel.Columns.Add("nama_kasir", typeof(string));
-            tabel.Columns.Add("waktu_buka", typeof(DateTime));
-            tabel.Columns.Add("waktu_tutup", typeof(DateTime));
-            tabel.Columns.Add("modal_awal", typeof(decimal));
-            tabel.Columns.Add("total_tunai", typeof(decimal));
-            tabel.Columns.Add("total_non_tunai", typeof(decimal));
-            tabel.Columns.Add("uang_sistem", typeof(decimal));
-            tabel.Columns.Add("uang_fisik", typeof(decimal));
-            tabel.Columns.Add("selisih", typeof(decimal));
-            tabel.Columns.Add("status", typeof(string));
-
-            // waktu_tutup nullable -> kolom allow null.
-            tabel.Columns["waktu_tutup"].AllowDBNull = true;
-
             const string query =
                 "SELECT b.nama_cabang, u.nama_lengkap AS nama_kasir, s.waktu_buka, s.waktu_tutup, " +
                 "s.modal_awal, s.uang_sistem, s.uang_fisik, s.selisih, s.status, " +
@@ -240,36 +224,84 @@ namespace OmniPos.Repositories
                 AddNullable(perintah, "@userId", userId);
 
                 koneksi.Open();
+                return BacaTabelRekapShift(perintah);
+            }
+        }
 
-                using (MySqlDataReader pembaca = perintah.ExecuteReader())
+        public DataTable AmbilRekapShiftById(int shiftId, int? branchId, int? userId)
+        {
+            const string query =
+                "SELECT b.nama_cabang, u.nama_lengkap AS nama_kasir, s.waktu_buka, s.waktu_tutup, " +
+                "s.modal_awal, s.uang_sistem, s.uang_fisik, s.selisih, s.status, " +
+                "(SELECT COALESCE(SUM(t.total_akhir), 0) FROM transactions t " +
+                " WHERE t.shift_id = s.id AND t.status = 'paid' AND t.tipe_bayar <> 'cash') AS total_non_tunai " +
+                "FROM shifts s " +
+                "JOIN branches b ON b.id = s.branch_id " +
+                "JOIN users u ON u.id = s.user_id " +
+                "WHERE s.id = @shiftId " +
+                "AND s.status = 'closed' " +
+                "AND (@branchId IS NULL OR s.branch_id = @branchId) " +
+                "AND (@userId IS NULL OR s.user_id = @userId) " +
+                "LIMIT 1";
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
+            {
+                perintah.Parameters.AddWithValue("@shiftId", shiftId);
+                AddNullable(perintah, "@branchId", branchId);
+                AddNullable(perintah, "@userId", userId);
+
+                koneksi.Open();
+                return BacaTabelRekapShift(perintah);
+            }
+        }
+
+        private DataTable BacaTabelRekapShift(MySqlCommand perintah)
+        {
+            DataTable tabel = new DataTable();
+            tabel.Columns.Add("nama_cabang", typeof(string));
+            tabel.Columns.Add("nama_kasir", typeof(string));
+            tabel.Columns.Add("waktu_buka", typeof(DateTime));
+            tabel.Columns.Add("waktu_tutup", typeof(DateTime));
+            tabel.Columns.Add("modal_awal", typeof(decimal));
+            tabel.Columns.Add("total_tunai", typeof(decimal));
+            tabel.Columns.Add("total_non_tunai", typeof(decimal));
+            tabel.Columns.Add("uang_sistem", typeof(decimal));
+            tabel.Columns.Add("uang_fisik", typeof(decimal));
+            tabel.Columns.Add("selisih", typeof(decimal));
+            tabel.Columns.Add("status", typeof(string));
+
+            // waktu_tutup nullable -> kolom allow null.
+            tabel.Columns["waktu_tutup"].AllowDBNull = true;
+
+            using (MySqlDataReader pembaca = perintah.ExecuteReader())
+            {
+                while (pembaca.Read())
                 {
-                    while (pembaca.Read())
+                    decimal modalAwal = BacaDesimal(pembaca, "modal_awal");
+                    decimal uangSistem = BacaDesimal(pembaca, "uang_sistem");
+                    decimal totalTunai = uangSistem - modalAwal;
+                    if (totalTunai < 0m)
                     {
-                        decimal modalAwal = BacaDesimal(pembaca, "modal_awal");
-                        decimal uangSistem = BacaDesimal(pembaca, "uang_sistem");
-                        decimal totalTunai = uangSistem - modalAwal;
-                        if (totalTunai < 0m)
-                        {
-                            totalTunai = 0m;
-                        }
-
-                        DataRow baris = tabel.NewRow();
-                        baris["nama_cabang"] = BacaTeks(pembaca, "nama_cabang");
-                        baris["nama_kasir"] = BacaTeks(pembaca, "nama_kasir");
-                        baris["waktu_buka"] = pembaca.GetDateTime(pembaca.GetOrdinal("waktu_buka"));
-                        int ordinalTutup = pembaca.GetOrdinal("waktu_tutup");
-                        baris["waktu_tutup"] = pembaca.IsDBNull(ordinalTutup)
-                            ? (object)DBNull.Value
-                            : pembaca.GetDateTime(ordinalTutup);
-                        baris["modal_awal"] = modalAwal;
-                        baris["total_tunai"] = totalTunai;
-                        baris["total_non_tunai"] = BacaDesimal(pembaca, "total_non_tunai");
-                        baris["uang_sistem"] = uangSistem;
-                        baris["uang_fisik"] = BacaDesimal(pembaca, "uang_fisik");
-                        baris["selisih"] = BacaDesimal(pembaca, "selisih");
-                        baris["status"] = BacaTeks(pembaca, "status");
-                        tabel.Rows.Add(baris);
+                        totalTunai = 0m;
                     }
+
+                    DataRow baris = tabel.NewRow();
+                    baris["nama_cabang"] = BacaTeks(pembaca, "nama_cabang");
+                    baris["nama_kasir"] = BacaTeks(pembaca, "nama_kasir");
+                    baris["waktu_buka"] = pembaca.GetDateTime(pembaca.GetOrdinal("waktu_buka"));
+                    int ordinalTutup = pembaca.GetOrdinal("waktu_tutup");
+                    baris["waktu_tutup"] = pembaca.IsDBNull(ordinalTutup)
+                        ? (object)DBNull.Value
+                        : pembaca.GetDateTime(ordinalTutup);
+                    baris["modal_awal"] = modalAwal;
+                    baris["total_tunai"] = totalTunai;
+                    baris["total_non_tunai"] = BacaDesimal(pembaca, "total_non_tunai");
+                    baris["uang_sistem"] = uangSistem;
+                    baris["uang_fisik"] = BacaDesimal(pembaca, "uang_fisik");
+                    baris["selisih"] = BacaDesimal(pembaca, "selisih");
+                    baris["status"] = BacaTeks(pembaca, "status");
+                    tabel.Rows.Add(baris);
                 }
             }
 

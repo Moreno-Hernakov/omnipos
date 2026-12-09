@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Windows.Forms;
 using OmniPos.Models;
+using OmniPos.Reports;
 using OmniPos.Services;
 
 namespace OmniPos.Controls
@@ -14,9 +15,11 @@ namespace OmniPos.Controls
         private static readonly Color WarnaDefisit = Color.FromArgb(185, 28, 28);
 
         private readonly ShiftService shiftService = new ShiftService();
+        private readonly ReportService reportService = new ReportService();
         private User pengguna;
         private PengaturanAplikasi pengaturan;
         private Shift shiftAktif;
+        private Shift shiftRekapTerakhir;
 
         public UcShift()
         {
@@ -217,6 +220,7 @@ namespace OmniPos.Controls
 
         private void TampilkanKeadaanRekap(Shift rekap)
         {
+            shiftRekapTerakhir = rekap;
             labelRekapModal.Text = FormatRupiah(rekap.ModalAwal);
             labelRekapTunai.Text = FormatRupiah(rekap.TotalTunai);
             labelRekapSistem.Text = FormatRupiah(rekap.UangSistem);
@@ -270,6 +274,7 @@ namespace OmniPos.Controls
                     return;
                 }
 
+                shiftRekapTerakhir = null;
                 shiftAktif = hasil.DataShift;
                 TampilkanKeadaanShiftAktif();
                 MuatRiwayat();
@@ -346,15 +351,62 @@ namespace OmniPos.Controls
 
         private void buttonCetakRekap_Click(object sender, EventArgs e)
         {
-            MessageBox.Show(
-                "Ekspor rekap shift ke PDF menunggu integrasi modul Laporan PDF (T-31).",
-                "Cetak Rekap PDF",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information);
+            if (shiftRekapTerakhir == null || pengguna == null)
+            {
+                MessageBox.Show(
+                    "Data rekap shift belum tersedia untuk dicetak.",
+                    "Cetak Rekap PDF",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+                return;
+            }
+
+            buttonCetakRekap.Enabled = false;
+            Cursor = Cursors.WaitCursor;
+
+            try
+            {
+                LaporanFilter filter = new LaporanFilter();
+                filter.Jenis = ReportService.JENIS_REKAP_SHIFT;
+                filter.Dari = shiftRekapTerakhir.WaktuBuka.Date;
+                filter.Sampai = (shiftRekapTerakhir.WaktuTutup ?? DateTime.Now).Date;
+                filter.BranchId = shiftRekapTerakhir.BranchId;
+                filter.NamaCabang = shiftRekapTerakhir.NamaCabang;
+                filter.UserId = shiftRekapTerakhir.UserId;
+                filter.NamaKasir = shiftRekapTerakhir.NamaKasir;
+
+                LaporanHasil hasil = reportService.AmbilRekapShiftById(shiftRekapTerakhir.Id, filter, pengguna);
+                if (hasil == null || hasil.Kosong)
+                {
+                    MessageBox.Show(
+                        "Data rekap shift tidak ditemukan untuk dicetak.",
+                        "Cetak Rekap PDF",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                    return;
+                }
+
+                TokoInfo toko = reportService.AmbilIdentitasToko();
+                Laporan.Cetak(hasil, toko);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(
+                    "Gagal membuat PDF rekap shift: " + ex.Message,
+                    "Cetak Rekap PDF",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                buttonCetakRekap.Enabled = true;
+                Cursor = Cursors.Default;
+            }
         }
 
         private void buttonSelesaiRekap_Click(object sender, EventArgs e)
         {
+            shiftRekapTerakhir = null;
             numericUpDownModalAwal.Value = 0m;
             MuatData();
         }

@@ -178,14 +178,52 @@ namespace OmniPos.Services
 
         public LaporanHasil AmbilRekapShift(LaporanFilter filter, User pengguna)
         {
-            PastikanBolehLaporan(pengguna);
+            PastikanBolehRekapShift(pengguna);
             LaporanFilter f = Normalisasi(filter, JENIS_REKAP_SHIFT);
             int? branchId = ResolveBranch(f, pengguna);
+            int? userId = ResolveKasirRekapShift(f, pengguna);
             DateTime dari = f.Dari.Date;
             DateTime sampaiAkhir = f.Sampai.Date.AddDays(1);
 
-            DataTable data = reportRepository.AmbilRekapShift(dari, sampaiAkhir, branchId, f.UserId);
+            DataTable data = reportRepository.AmbilRekapShift(dari, sampaiAkhir, branchId, userId);
+            return BentukHasilRekapShift(f, data);
+        }
 
+        public LaporanHasil AmbilRekapShiftById(int shiftId, LaporanFilter filter, User pengguna)
+        {
+            PastikanBolehRekapShift(pengguna);
+
+            if (shiftId <= 0)
+            {
+                throw new InvalidOperationException("Data shift tidak valid.");
+            }
+
+            LaporanFilter f = Normalisasi(filter, JENIS_REKAP_SHIFT);
+            int? branchId = ResolveBranch(f, pengguna);
+            int? userId = ResolveKasirRekapShift(f, pengguna);
+
+            DataTable data = reportRepository.AmbilRekapShiftById(shiftId, branchId, userId);
+            return BentukHasilRekapShift(f, data);
+        }
+
+        private int? ResolveKasirRekapShift(LaporanFilter f, User pengguna)
+        {
+            if (pengguna.Role == "cashier")
+            {
+                f.UserId = pengguna.Id;
+                if (string.IsNullOrEmpty(f.NamaKasir))
+                {
+                    f.NamaKasir = pengguna.NamaLengkap;
+                }
+
+                return pengguna.Id;
+            }
+
+            return f.UserId;
+        }
+
+        private LaporanHasil BentukHasilRekapShift(LaporanFilter f, DataTable data)
+        {
             LaporanHasil hasil = new LaporanHasil();
             hasil.Jenis = JENIS_REKAP_SHIFT;
             hasil.Filter = f;
@@ -293,6 +331,26 @@ namespace OmniPos.Services
             }
 
             if (pengguna.Role == "branch_manager" && (!pengguna.BranchId.HasValue || pengguna.BranchId.Value <= 0))
+            {
+                throw new InvalidOperationException("Cabang pengguna tidak tersedia. Hubungi Super Admin.");
+            }
+        }
+
+        private void PastikanBolehRekapShift(User pengguna)
+        {
+            if (pengguna == null)
+            {
+                throw new InvalidOperationException("Pengguna tidak dikenali.");
+            }
+
+            if (pengguna.Role != "super_admin"
+                && pengguna.Role != "branch_manager"
+                && pengguna.Role != "cashier")
+            {
+                throw new InvalidOperationException("Anda tidak memiliki hak akses rekap shift.");
+            }
+
+            if (pengguna.Role != "super_admin" && (!pengguna.BranchId.HasValue || pengguna.BranchId.Value <= 0))
             {
                 throw new InvalidOperationException("Cabang pengguna tidak tersedia. Hubungi Super Admin.");
             }

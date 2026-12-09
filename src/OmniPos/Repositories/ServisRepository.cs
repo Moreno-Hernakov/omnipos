@@ -11,8 +11,31 @@ namespace OmniPos.Repositories
         private class InfoJobKunci
         {
             public int Id { get; set; }
+            public int TransactionId { get; set; }
+            public string NomorNota { get; set; }
             public int BranchId { get; set; }
+            public string NomorAntrean { get; set; }
+            public string LabelPelanggan { get; set; }
             public string Status { get; set; }
+            public string TransactionStatus { get; set; }
+            public int? TeknisiUserId { get; set; }
+            public DateTime TanggalMasuk { get; set; }
+            public DateTime? TanggalSelesai { get; set; }
+            public string Catatan { get; set; }
+        }
+
+        public User AmbilPenggunaLive(int userId)
+        {
+            if (userId <= 0)
+            {
+                return null;
+            }
+
+            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            {
+                koneksi.Open();
+                return AmbilPenggunaLive(koneksi, null, userId);
+            }
         }
 
         private const string BaseSelectQuery =
@@ -147,9 +170,10 @@ namespace OmniPos.Repositories
             int jobId,
             int? teknisiUserId,
             string catatan,
-            string role,
-            int? userBranchId)
+            int userId)
         {
+            ServiceJob fallback = null;
+
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             {
                 koneksi.Open();
@@ -165,7 +189,20 @@ namespace OmniPos.Repositories
                             throw new InvalidOperationException("Data pekerjaan servis tidak ditemukan.");
                         }
 
-                        ValidasiCabang(info.BranchId, role, userBranchId);
+                        User penggunaLive = ValidasiPenggunaLive(koneksi, transaksi, userId);
+
+                        if (!AmbilEnableServiceLive(koneksi, transaksi))
+                        {
+                            throw new InvalidOperationException("Fitur Layanan & Antrean Servis sedang dinonaktifkan.");
+                        }
+
+                        ValidasiCabang(info.BranchId, penggunaLive.Role, penggunaLive.BranchId);
+
+                        if (info.TransactionStatus == "void")
+                        {
+                            throw new InvalidOperationException(
+                                "Transaksi untuk pekerjaan servis ini sudah dibatalkan (void) sehingga pekerjaan tidak dapat diubah.");
+                        }
 
                         if (info.Status == "diambil" || info.Status == "batal")
                         {
@@ -173,9 +210,10 @@ namespace OmniPos.Repositories
                                 "Pekerjaan dengan status '" + info.Status + "' bersifat final dan tidak dapat diubah.");
                         }
 
+                        string namaTeknisi = "";
                         if (teknisiUserId.HasValue)
                         {
-                            ValidasiTeknisiCabang(koneksi, transaksi, teknisiUserId.Value, info.BranchId);
+                            namaTeknisi = ValidasiTeknisiCabang(koneksi, transaksi, teknisiUserId.Value, info.BranchId);
                         }
 
                         const string queryUpdate =
@@ -194,6 +232,14 @@ namespace OmniPos.Repositories
                         }
 
                         transaksi.Commit();
+
+                        fallback = BangunFallbackJob(
+                            info,
+                            info.Status,
+                            teknisiUserId,
+                            namaTeknisi,
+                            info.TanggalSelesai,
+                            string.IsNullOrWhiteSpace(catatan) ? "" : catatan.Trim());
                     }
                     catch
                     {
@@ -203,16 +249,30 @@ namespace OmniPos.Repositories
                 }
             }
 
-            return AmbilById(jobId);
+            try
+            {
+                ServiceJob lengkap = AmbilById(jobId);
+                if (lengkap != null)
+                {
+                    return lengkap;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Post-commit ServisRepository.AmbilById gagal: " + ex.Message);
+            }
+
+            return fallback;
         }
 
         public ServiceJob UbahStatus(
             int jobId,
             string statusBaru,
             DateTime waktu,
-            string role,
-            int? userBranchId)
+            int userId)
         {
+            ServiceJob fallback = null;
+
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             {
                 koneksi.Open();
@@ -228,11 +288,28 @@ namespace OmniPos.Repositories
                             throw new InvalidOperationException("Data pekerjaan servis tidak ditemukan.");
                         }
 
-                        ValidasiCabang(info.BranchId, role, userBranchId);
+                        User penggunaLive = ValidasiPenggunaLive(koneksi, transaksi, userId);
+
+                        if (!AmbilEnableServiceLive(koneksi, transaksi))
+                        {
+                            throw new InvalidOperationException("Fitur Layanan & Antrean Servis sedang dinonaktifkan.");
+                        }
+
+                        ValidasiCabang(info.BranchId, penggunaLive.Role, penggunaLive.BranchId);
+
+                        if (info.TransactionStatus == "void")
+                        {
+                            throw new InvalidOperationException(
+                                "Transaksi untuk pekerjaan servis ini sudah dibatalkan (void) sehingga status tidak dapat diubah.");
+                        }
+
                         ValidasiTransisiStatus(info.Status, statusBaru);
+
+                        DateTime? tanggalSelesaiBaru = info.TanggalSelesai;
 
                         if (statusBaru == "selesai")
                         {
+                            tanggalSelesaiBaru = waktu;
                             const string querySelesai =
                                 "UPDATE service_jobs SET status = @statusBaru, tanggal_selesai = @waktu WHERE id = @id";
 
@@ -258,6 +335,14 @@ namespace OmniPos.Repositories
                         }
 
                         transaksi.Commit();
+
+                        fallback = BangunFallbackJob(
+                            info,
+                            statusBaru,
+                            info.TeknisiUserId,
+                            "",
+                            tanggalSelesaiBaru,
+                            info.Catatan);
                     }
                     catch
                     {
@@ -267,16 +352,31 @@ namespace OmniPos.Repositories
                 }
             }
 
-            return AmbilById(jobId);
+            try
+            {
+                ServiceJob lengkap = AmbilById(jobId);
+                if (lengkap != null)
+                {
+                    return lengkap;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Post-commit ServisRepository.AmbilById gagal: " + ex.Message);
+            }
+
+            return fallback;
         }
 
-        private InfoJobKunci AmbilDanKunciJob(MySqlConnection koneksi, MySqlTransaction transaksi, int jobId)
+        private User AmbilPenggunaLive(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
         {
-            const string query = "SELECT id, branch_id, status FROM service_jobs WHERE id = @id FOR UPDATE";
+            const string query =
+                "SELECT id, branch_id, nama_lengkap, role, is_active " +
+                "FROM users WHERE id = @userId LIMIT 1";
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
-                perintah.Parameters.AddWithValue("@id", jobId);
+                perintah.Parameters.AddWithValue("@userId", userId);
 
                 using (MySqlDataReader pembaca = perintah.ExecuteReader())
                 {
@@ -285,13 +385,159 @@ namespace OmniPos.Repositories
                         return null;
                     }
 
+                    User pengguna = new User();
+                    pengguna.Id = pembaca.GetInt32("id");
+                    int idxBranch = pembaca.GetOrdinal("branch_id");
+                    pengguna.BranchId = pembaca.IsDBNull(idxBranch) ? (int?)null : pembaca.GetInt32(idxBranch);
+                    pengguna.NamaLengkap = pembaca.GetString("nama_lengkap");
+                    pengguna.Role = pembaca.GetString("role");
+                    pengguna.IsActive = pembaca.GetBoolean("is_active");
+                    return pengguna;
+                }
+            }
+        }
+
+        private User ValidasiPenggunaLive(MySqlConnection koneksi, MySqlTransaction transaksi, int userId)
+        {
+            User live = AmbilPenggunaLive(koneksi, transaksi, userId);
+
+            if (live == null || !live.IsActive)
+            {
+                throw new InvalidOperationException("Akun pengguna tidak aktif atau tidak ditemukan. Silakan login ulang.");
+            }
+
+            if (live.Role != "super_admin" && live.Role != "branch_manager" && live.Role != "cashier")
+            {
+                throw new InvalidOperationException("Pengguna tidak memiliki hak akses antrean servis.");
+            }
+
+            return live;
+        }
+
+        private bool AmbilEnableServiceLive(MySqlConnection koneksi, MySqlTransaction transaksi)
+        {
+            const string query =
+                "SELECT setting_value FROM app_config WHERE setting_key = 'enable_service' LIMIT 1";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                object hasil = perintah.ExecuteScalar();
+                if (hasil == null || hasil == DBNull.Value)
+                {
+                    return true;
+                }
+
+                return hasil.ToString() == "1";
+            }
+        }
+
+        private InfoJobKunci AmbilDanKunciJob(MySqlConnection koneksi, MySqlTransaction transaksi, int jobId)
+        {
+            int transactionId = 0;
+            const string queryRef = "SELECT transaction_id FROM service_jobs WHERE id = @id LIMIT 1";
+
+            using (MySqlCommand perintahRef = new MySqlCommand(queryRef, koneksi, transaksi))
+            {
+                perintahRef.Parameters.AddWithValue("@id", jobId);
+                object hasil = perintahRef.ExecuteScalar();
+
+                if (hasil == null || hasil == DBNull.Value)
+                {
+                    return null;
+                }
+
+                transactionId = Convert.ToInt32(hasil);
+            }
+
+            string nomorNota = "";
+            string labelPelanggan = "";
+            string statusTransaksi = "";
+            const string queryTrx =
+                "SELECT nomor_nota, label_meja_pelanggan, status FROM transactions WHERE id = @txId FOR UPDATE";
+
+            using (MySqlCommand perintahTrx = new MySqlCommand(queryTrx, koneksi, transaksi))
+            {
+                perintahTrx.Parameters.AddWithValue("@txId", transactionId);
+
+                using (MySqlDataReader pembacaTrx = perintahTrx.ExecuteReader())
+                {
+                    if (!pembacaTrx.Read())
+                    {
+                        return null;
+                    }
+
+                    nomorNota = pembacaTrx.GetString("nomor_nota");
+                    int idxLabel = pembacaTrx.GetOrdinal("label_meja_pelanggan");
+                    labelPelanggan = pembacaTrx.IsDBNull(idxLabel) ? "" : pembacaTrx.GetString(idxLabel);
+                    statusTransaksi = pembacaTrx.GetString("status");
+                }
+            }
+
+            const string queryJob =
+                "SELECT id, transaction_id, branch_id, nomor_antrean, status, teknisi_user_id, " +
+                "tanggal_masuk, tanggal_selesai, catatan " +
+                "FROM service_jobs WHERE id = @id FOR UPDATE";
+
+            using (MySqlCommand perintahJob = new MySqlCommand(queryJob, koneksi, transaksi))
+            {
+                perintahJob.Parameters.AddWithValue("@id", jobId);
+
+                using (MySqlDataReader pembaca = perintahJob.ExecuteReader())
+                {
+                    if (!pembaca.Read())
+                    {
+                        return null;
+                    }
+
                     InfoJobKunci info = new InfoJobKunci();
                     info.Id = pembaca.GetInt32("id");
+                    info.TransactionId = pembaca.GetInt32("transaction_id");
+                    info.NomorNota = nomorNota;
                     info.BranchId = pembaca.GetInt32("branch_id");
+                    info.NomorAntrean = pembaca.GetString("nomor_antrean");
+                    info.LabelPelanggan = labelPelanggan;
                     info.Status = pembaca.GetString("status");
+                    info.TransactionStatus = statusTransaksi;
+
+                    int idxTeknisi = pembaca.GetOrdinal("teknisi_user_id");
+                    info.TeknisiUserId = pembaca.IsDBNull(idxTeknisi) ? (int?)null : pembaca.GetInt32(idxTeknisi);
+
+                    info.TanggalMasuk = pembaca.GetDateTime("tanggal_masuk");
+
+                    int idxSelesai = pembaca.GetOrdinal("tanggal_selesai");
+                    info.TanggalSelesai = pembaca.IsDBNull(idxSelesai) ? (DateTime?)null : pembaca.GetDateTime(idxSelesai);
+
+                    int idxCatatan = pembaca.GetOrdinal("catatan");
+                    info.Catatan = pembaca.IsDBNull(idxCatatan) ? "" : pembaca.GetString(idxCatatan);
                     return info;
                 }
             }
+        }
+
+        private ServiceJob BangunFallbackJob(
+            InfoJobKunci info,
+            string status,
+            int? teknisiUserId,
+            string namaTeknisi,
+            DateTime? tanggalSelesai,
+            string catatan)
+        {
+            ServiceJob job = new ServiceJob();
+            job.Id = info.Id;
+            job.TransactionId = info.TransactionId;
+            job.NomorNota = info.NomorNota;
+            job.BranchId = info.BranchId;
+            job.NamaCabang = "";
+            job.NomorAntrean = info.NomorAntrean;
+            job.LabelPelanggan = info.LabelPelanggan;
+            job.Status = status;
+            job.TeknisiUserId = teknisiUserId;
+            job.NamaTeknisi = namaTeknisi ?? "";
+            job.TanggalMasuk = info.TanggalMasuk;
+            job.TanggalSelesai = tanggalSelesai;
+            job.Catatan = catatan ?? "";
+            job.DaftarLayanan = "";
+            return job;
         }
 
         private void ValidasiCabang(int jobBranchId, string role, int? userBranchId)
@@ -307,26 +553,28 @@ namespace OmniPos.Repositories
             }
         }
 
-        private void ValidasiTeknisiCabang(
+        private string ValidasiTeknisiCabang(
             MySqlConnection koneksi,
             MySqlTransaction transaksi,
             int teknisiId,
             int branchId)
         {
             const string query =
-                "SELECT COUNT(*) FROM users " +
-                "WHERE id = @teknisiId AND branch_id = @branchId AND is_active = 1";
+                "SELECT nama_lengkap FROM users " +
+                "WHERE id = @teknisiId AND branch_id = @branchId AND is_active = 1 LIMIT 1";
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
                 perintah.Parameters.AddWithValue("@teknisiId", teknisiId);
                 perintah.Parameters.AddWithValue("@branchId", branchId);
-                int jumlah = Convert.ToInt32(perintah.ExecuteScalar());
+                object hasil = perintah.ExecuteScalar();
 
-                if (jumlah == 0)
+                if (hasil == null || hasil == DBNull.Value)
                 {
                     throw new InvalidOperationException("Teknisi yang dipilih tidak aktif atau bukan dari cabang ini.");
                 }
+
+                return hasil.ToString();
             }
         }
 

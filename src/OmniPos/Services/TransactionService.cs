@@ -31,24 +31,28 @@ namespace OmniPos.Services
         {
             pesanError = string.Empty;
 
-            if (!PeranValid(pengguna))
+            if (pengguna == null)
             {
                 pesanError = "Pengguna tidak memiliki hak akses kasir.";
                 return new List<ProdukKasir>();
             }
 
-            int cabangEfektif;
-            string pesanCabang;
-            if (!SelesaikanCabangWajib(pengguna, branchId, out cabangEfektif, out pesanCabang))
-            {
-                pesanError = pesanCabang;
-                return new List<ProdukKasir>();
-            }
-
-            PengaturanAplikasi aturan = pengaturan ?? new PengaturanAplikasi();
-
             try
             {
+                User penggunaLive;
+                if (!ValidasiPenggunaLive(pengguna.Id, "kasir", out penggunaLive, out pesanError))
+                {
+                    return new List<ProdukKasir>();
+                }
+
+                int cabangEfektif;
+                if (!SelesaikanCabangWajib(penggunaLive, branchId, out cabangEfektif, out pesanError))
+                {
+                    return new List<ProdukKasir>();
+                }
+
+                PengaturanAplikasi aturan = AmbilPengaturanFiturLive();
+
                 return transaksiRepository.AmbilProdukAktif(
                     cabangEfektif,
                     aturan.EnableRetail,
@@ -76,10 +80,11 @@ namespace OmniPos.Services
         public List<KategoriOption> AmbilKategoriKatalog(PengaturanAplikasi pengaturan, out string pesanError)
         {
             pesanError = string.Empty;
-            PengaturanAplikasi aturan = pengaturan ?? new PengaturanAplikasi();
 
             try
             {
+                PengaturanAplikasi aturan = AmbilPengaturanFiturLive();
+
                 return transaksiRepository.AmbilKategoriAktif(
                     aturan.EnableRetail,
                     aturan.EnableFnb,
@@ -105,22 +110,26 @@ namespace OmniPos.Services
         {
             pesanError = string.Empty;
 
-            if (!PeranValid(pengguna))
+            if (pengguna == null)
             {
                 pesanError = "Pengguna tidak memiliki hak akses pelanggan.";
                 return new List<PelangganRingkas>();
             }
 
-            int cabangEfektif;
-            string pesanCabang;
-            if (!SelesaikanCabangWajib(pengguna, branchId, out cabangEfektif, out pesanCabang))
-            {
-                pesanError = pesanCabang;
-                return new List<PelangganRingkas>();
-            }
-
             try
             {
+                User penggunaLive;
+                if (!ValidasiPenggunaLive(pengguna.Id, "pelanggan", out penggunaLive, out pesanError))
+                {
+                    return new List<PelangganRingkas>();
+                }
+
+                int cabangEfektif;
+                if (!SelesaikanCabangWajib(penggunaLive, branchId, out cabangEfektif, out pesanError))
+                {
+                    return new List<PelangganRingkas>();
+                }
+
                 return transaksiRepository.AmbilPelangganAktif(cabangEfektif);
             }
             catch (MySqlException ex)
@@ -148,28 +157,34 @@ namespace OmniPos.Services
         {
             pesanError = string.Empty;
 
-            if (!PeranValid(pengguna))
+            if (pengguna == null)
             {
                 pesanError = "Pengguna tidak memiliki hak akses transaksi.";
                 return new List<Transaksi>();
-            }
-
-            int? cabangFilter = branchId;
-            if (pengguna.Role != "super_admin")
-            {
-                if (!pengguna.BranchId.HasValue || pengguna.BranchId.Value <= 0)
-                {
-                    pesanError = "Akun pengguna belum terhubung ke cabang mana pun.";
-                    return new List<Transaksi>();
-                }
-
-                cabangFilter = pengguna.BranchId.Value;
             }
 
             string statusAman = NormalisasiStatusFilter(status);
 
             try
             {
+                User penggunaLive;
+                if (!ValidasiPenggunaLive(pengguna.Id, "transaksi", out penggunaLive, out pesanError))
+                {
+                    return new List<Transaksi>();
+                }
+
+                int? cabangFilter = branchId;
+                if (penggunaLive.Role != "super_admin")
+                {
+                    if (!penggunaLive.BranchId.HasValue || penggunaLive.BranchId.Value <= 0)
+                    {
+                        pesanError = "Akun pengguna belum terhubung ke cabang mana pun.";
+                        return new List<Transaksi>();
+                    }
+
+                    cabangFilter = penggunaLive.BranchId.Value;
+                }
+
                 return transaksiRepository.AmbilDaftarTransaksi(cabangFilter, statusAman, tanggal);
             }
             catch (MySqlException ex)
@@ -192,7 +207,7 @@ namespace OmniPos.Services
         {
             pesanError = string.Empty;
 
-            if (!PeranValid(pengguna))
+            if (pengguna == null)
             {
                 pesanError = "Pengguna tidak memiliki hak akses transaksi.";
                 return null;
@@ -206,6 +221,12 @@ namespace OmniPos.Services
 
             try
             {
+                User penggunaLive;
+                if (!ValidasiPenggunaLive(pengguna.Id, "transaksi", out penggunaLive, out pesanError))
+                {
+                    return null;
+                }
+
                 Transaksi detail = transaksiRepository.AmbilDetailTransaksi(transactionId);
 
                 if (detail == null)
@@ -214,9 +235,9 @@ namespace OmniPos.Services
                     return null;
                 }
 
-                if (pengguna.Role != "super_admin")
+                if (penggunaLive.Role != "super_admin")
                 {
-                    if (!pengguna.BranchId.HasValue || detail.BranchId != pengguna.BranchId.Value)
+                    if (!penggunaLive.BranchId.HasValue || detail.BranchId != penggunaLive.BranchId.Value)
                     {
                         pesanError = "Anda tidak memiliki akses ke transaksi cabang lain.";
                         return null;
@@ -278,6 +299,11 @@ namespace OmniPos.Services
                 if (item.Qty < 1m)
                 {
                     return Gagal("Jumlah item minimal 1.");
+                }
+
+                if (item.Qty != Math.Round(item.Qty, 2, MidpointRounding.AwayFromZero))
+                {
+                    return Gagal("Jumlah item maksimal memiliki 2 angka di belakang koma.");
                 }
             }
 
@@ -504,6 +530,53 @@ namespace OmniPos.Services
             }
 
             return 10m;
+        }
+
+        private bool ValidasiPenggunaLive(
+            int userId,
+            string namaAkses,
+            out User penggunaLive,
+            out string pesanError)
+        {
+            pesanError = string.Empty;
+            penggunaLive = transaksiRepository.AmbilPenggunaLive(userId);
+
+            if (penggunaLive == null || !penggunaLive.IsActive)
+            {
+                pesanError = "Akun pengguna tidak aktif atau tidak ditemukan. Silakan login ulang.";
+                return false;
+            }
+
+            if (!PeranValid(penggunaLive))
+            {
+                pesanError = "Pengguna tidak memiliki hak akses " + namaAkses + ".";
+                return false;
+            }
+
+            return true;
+        }
+
+        private PengaturanAplikasi AmbilPengaturanFiturLive()
+        {
+            Dictionary<string, string> data = pengaturanRepository.AmbilSemua();
+            PengaturanAplikasi hasil = new PengaturanAplikasi();
+            hasil.EnableRetail = AmbilFlagConfig(data, "enable_retail");
+            hasil.EnableFnb = AmbilFlagConfig(data, "enable_fnb");
+            hasil.EnableRecipeBom = AmbilFlagConfig(data, "enable_recipe_bom");
+            hasil.EnableService = AmbilFlagConfig(data, "enable_service");
+            hasil.EnableShift = AmbilFlagConfig(data, "enable_shift");
+            return hasil;
+        }
+
+        private bool AmbilFlagConfig(Dictionary<string, string> data, string kunci)
+        {
+            string nilai;
+            if (data != null && data.TryGetValue(kunci, out nilai))
+            {
+                return nilai == "1";
+            }
+
+            return true;
         }
 
         private bool PeranValid(User pengguna)

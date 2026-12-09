@@ -27,28 +27,34 @@ namespace OmniPos.Services
         {
             pesanError = string.Empty;
 
-            if (!PeranValid(pengguna))
+            if (pengguna == null)
             {
                 pesanError = "Pengguna tidak memiliki hak akses antrean servis.";
                 return new List<ServiceJob>();
-            }
-
-            int? cabangFilter = branchId;
-            if (pengguna.Role != "super_admin")
-            {
-                if (!pengguna.BranchId.HasValue || pengguna.BranchId.Value <= 0)
-                {
-                    pesanError = "Akun pengguna belum terhubung ke cabang mana pun.";
-                    return new List<ServiceJob>();
-                }
-
-                cabangFilter = pengguna.BranchId.Value;
             }
 
             string statusAman = NormalisasiStatusFilter(status);
 
             try
             {
+                User penggunaLive;
+                if (!ValidasiPenggunaLive(pengguna.Id, out penggunaLive, out pesanError))
+                {
+                    return new List<ServiceJob>();
+                }
+
+                int? cabangFilter = branchId;
+                if (penggunaLive.Role != "super_admin")
+                {
+                    if (!penggunaLive.BranchId.HasValue || penggunaLive.BranchId.Value <= 0)
+                    {
+                        pesanError = "Akun pengguna belum terhubung ke cabang mana pun.";
+                        return new List<ServiceJob>();
+                    }
+
+                    cabangFilter = penggunaLive.BranchId.Value;
+                }
+
                 return servisRepository.AmbilDaftarAntrean(cabangFilter, statusAman, tanggal);
             }
             catch (MySqlException ex)
@@ -71,32 +77,38 @@ namespace OmniPos.Services
         {
             pesanError = string.Empty;
 
-            if (!PeranValid(pengguna))
+            if (pengguna == null)
             {
                 pesanError = "Pengguna tidak memiliki hak akses antrean servis.";
                 return new List<TeknisiOption>();
             }
 
-            int cabangEfektif = branchId;
-            if (pengguna.Role != "super_admin")
+            try
             {
-                if (!pengguna.BranchId.HasValue || pengguna.BranchId.Value <= 0)
+                User penggunaLive;
+                if (!ValidasiPenggunaLive(pengguna.Id, out penggunaLive, out pesanError))
                 {
-                    pesanError = "Akun pengguna belum terhubung ke cabang mana pun.";
                     return new List<TeknisiOption>();
                 }
 
-                cabangEfektif = pengguna.BranchId.Value;
-            }
+                int cabangEfektif = branchId;
+                if (penggunaLive.Role != "super_admin")
+                {
+                    if (!penggunaLive.BranchId.HasValue || penggunaLive.BranchId.Value <= 0)
+                    {
+                        pesanError = "Akun pengguna belum terhubung ke cabang mana pun.";
+                        return new List<TeknisiOption>();
+                    }
 
-            if (cabangEfektif <= 0)
-            {
-                pesanError = "Cabang teknisi tidak valid.";
-                return new List<TeknisiOption>();
-            }
+                    cabangEfektif = penggunaLive.BranchId.Value;
+                }
 
-            try
-            {
+                if (cabangEfektif <= 0)
+                {
+                    pesanError = "Cabang teknisi tidak valid.";
+                    return new List<TeknisiOption>();
+                }
+
                 return servisRepository.AmbilDaftarTeknisi(cabangEfektif);
             }
             catch (MySqlException ex)
@@ -142,8 +154,7 @@ namespace OmniPos.Services
                     jobId,
                     teknisiUserId,
                     catatan,
-                    pengguna.Role,
-                    pengguna.BranchId);
+                    pengguna.Id);
 
                 return Berhasil("Teknisi dan catatan berhasil disimpan.", diperbarui);
             }
@@ -192,8 +203,7 @@ namespace OmniPos.Services
                     jobId,
                     statusBersih,
                     DateTime.Now,
-                    pengguna.Role,
-                    pengguna.BranchId);
+                    pengguna.Id);
 
                 return Berhasil("Status pekerjaan berhasil diubah menjadi '" + statusBersih + "'.", diperbarui);
             }
@@ -213,6 +223,26 @@ namespace OmniPos.Services
             {
                 return Gagal(CatatDanBentukPesanDatabase("UbahStatus", ex));
             }
+        }
+
+        private bool ValidasiPenggunaLive(int userId, out User penggunaLive, out string pesanError)
+        {
+            pesanError = string.Empty;
+            penggunaLive = servisRepository.AmbilPenggunaLive(userId);
+
+            if (penggunaLive == null || !penggunaLive.IsActive)
+            {
+                pesanError = "Akun pengguna tidak aktif atau tidak ditemukan. Silakan login ulang.";
+                return false;
+            }
+
+            if (!PeranValid(penggunaLive))
+            {
+                pesanError = "Pengguna tidak memiliki hak akses antrean servis.";
+                return false;
+            }
+
+            return true;
         }
 
         private bool PeranValid(User pengguna)

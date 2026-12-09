@@ -76,7 +76,7 @@ namespace OmniPos.Services
         {
             pesanError = string.Empty;
 
-            if (!PeranValid(pengguna))
+            if (pengguna == null)
             {
                 pesanError = "Pengguna tidak memiliki hak akses shift.";
                 return new List<Shift>();
@@ -84,7 +84,20 @@ namespace OmniPos.Services
 
             try
             {
-                return shiftRepository.AmbilRiwayat(pengguna.Role, pengguna.Id, pengguna.BranchId);
+                User penggunaLive = shiftRepository.AmbilPenggunaLive(pengguna.Id);
+                if (penggunaLive == null || !penggunaLive.IsActive)
+                {
+                    pesanError = "Akun pengguna tidak aktif atau tidak ditemukan. Silakan login ulang.";
+                    return new List<Shift>();
+                }
+
+                if (!PeranValid(penggunaLive))
+                {
+                    pesanError = "Pengguna tidak memiliki hak akses shift.";
+                    return new List<Shift>();
+                }
+
+                return shiftRepository.AmbilRiwayat(penggunaLive.Role, penggunaLive.Id, penggunaLive.BranchId);
             }
             catch (MySqlException ex)
             {
@@ -116,7 +129,10 @@ namespace OmniPos.Services
                     return Gagal("Akun pengguna belum terhubung ke cabang mana pun.");
                 }
 
-                branchId = pengguna.BranchId.Value;
+                if (branchId <= 0)
+                {
+                    branchId = pengguna.BranchId.Value;
+                }
             }
 
             if (branchId <= 0)
@@ -131,13 +147,6 @@ namespace OmniPos.Services
 
             try
             {
-                Shift shiftAktif = shiftRepository.AmbilShiftAktifByUser(pengguna.Id);
-
-                if (shiftAktif != null)
-                {
-                    return Gagal("Anda sudah memiliki shift yang masih terbuka.");
-                }
-
                 Shift shiftBaru = shiftRepository.BukaShift(branchId, pengguna.Id, modalAwal, DateTime.Now);
                 return Berhasil("Shift berhasil dibuka.", shiftBaru);
             }
