@@ -89,6 +89,12 @@
     <Compile Include="Controls\UcSegeraHadir.Designer.cs">
       <DependentUpon>UcSegeraHadir.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\UcServis.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcServis.Designer.cs">
+      <DependentUpon>UcServis.cs</DependentUpon>
+    </Compile>
     <Compile Include="Controls\UcShift.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -97,6 +103,7 @@
     </Compile>
     <Compile Include="Models\Cabang.cs" />
     <Compile Include="Models\DataStruk.cs" />
+    <Compile Include="Models\HasilServis.cs" />
     <Compile Include="Models\HasilShift.cs" />
     <Compile Include="Models\HasilTransaksi.cs" />
     <Compile Include="Models\ItemKeranjang.cs" />
@@ -105,17 +112,21 @@
     <Compile Include="Models\PermintaanPelunasanHold.cs" />
     <Compile Include="Models\PermintaanTransaksi.cs" />
     <Compile Include="Models\ProdukKasir.cs" />
+    <Compile Include="Models\ServiceJob.cs" />
     <Compile Include="Models\Shift.cs" />
+    <Compile Include="Models\TeknisiOption.cs" />
     <Compile Include="Models\Transaksi.cs" />
     <Compile Include="Models\TransaksiDetail.cs" />
     <Compile Include="Models\User.cs" />
     <Compile Include="Models\PengaturanAplikasi.cs" />
     <Compile Include="Repositories\KoneksiDB.cs" />
+    <Compile Include="Repositories\ServisRepository.cs" />
     <Compile Include="Repositories\ShiftRepository.cs" />
     <Compile Include="Repositories\TransaksiRepository.cs" />
     <Compile Include="Repositories\UserRepository.cs" />
     <Compile Include="Repositories\PengaturanRepository.cs" />
     <Compile Include="Services\AuthService.cs" />
+    <Compile Include="Services\ServisService.cs" />
     <Compile Include="Services\ShiftService.cs" />
     <Compile Include="Services\SistemService.cs" />
     <Compile Include="Services\StrukService.cs" />

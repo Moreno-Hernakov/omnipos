@@ -316,6 +316,13 @@ namespace OmniPos.Forms
                 return shift;
             }
 
+            if (kunci == "servis")
+            {
+                UcServis servis = new UcServis();
+                servis.AturData(pengguna, pengaturan);
+                return servis;
+            }
+
             // Modul lain belum memiliki UserControl; shell menampilkan halaman sementara.
             UcSegeraHadir segeraHadir = new UcSegeraHadir();
             segeraHadir.AturJudul(judul);
