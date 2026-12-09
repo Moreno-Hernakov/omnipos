@@ -54,10 +54,10 @@ Shell menampilkan sidebar, header, dan satu halaman di `panelKonten`. Tabel ini 
 | MASTER DATA | Produk & Kategori | `UcMasterProduk` | T-13 | Rangga | SA, BM | — |
 | MASTER DATA | Bahan Baku | `UcBahanBaku` | T-14 | Rangga | SA, BM | `enable_fnb` |
 | MASTER DATA | Resep & HPP | `UcResepBOM` | T-14 | Rangga | SA, BM | `enable_recipe_bom` |
-| INVENTARIS | Stok Masuk | `UcInventaris` (tab masuk) | T-22 | Moreno | SA, BM | — |
-| INVENTARIS | Stok Opname | `UcInventaris` (tab opname) | T-22 | Moreno | SA, BM | — |
-| INVENTARIS | Transfer Stok | `UcInventaris` (tab transfer) | T-22 | Moreno | SA, BM | `enable_multi_branch` |
-| INVENTARIS | Riwayat Mutasi | `UcInventaris` (tab mutasi) | T-22 | Moreno | SA, BM | — |
+| INVENTARIS | Stok Masuk | `UcInventaris` | T-22 | Moreno | SA, BM | — |
+| INVENTARIS | Stok Opname | `UcInventaris` | T-22 | Moreno | SA, BM | — |
+| INVENTARIS | Transfer Stok | `UcInventaris` | T-22 | Moreno | SA, BM | `enable_multi_branch` |
+| INVENTARIS | Riwayat Mutasi | `UcInventaris` | T-22 | Moreno | SA, BM | — |
 | LAPORAN & ANALITIK | Laporan | `UcLaporan` | T-32 | Valencia | SA, BM | — |
 | LAPORAN & ANALITIK | Dashboard Produk Terlaris | `UcDashboard` | T-33 | Valencia | SA, BM | — |
 | PENGATURAN | Profil Toko | `UcPengaturanToko` | T-18 | Bagas | SA | — |
@@ -68,7 +68,7 @@ Keterangan role: SA = `super_admin`, BM = `branch_manager`, Kasir = `cashier`.
 Submenu di dalam halaman (bukan menu sidebar):
 
 - `UcLaporan` memuat empat jenis laporan lewat filter: penjualan, laba kotor, mutasi stok, dan rekap shift.
-- `UcInventaris` memuat empat tab: stok masuk, opname, transfer, dan riwayat mutasi. Shell mengirim tab awal lewat method publik, bukan lewat constructor.
+- `UcInventaris` memuat empat halaman. Shell memanggil `AturData(User, PengaturanAplikasi)` lalu `PilihTab(kunciMenu)` dengan `stok-masuk`, `stok-opname`, `stok-transfer`, atau `stok-mutasi`; navigasi melalui menu sidebar tanpa strip tab tambahan. Constructor tetap tanpa akses database. Halaman Transfer tidak dipasang saat multi-cabang mati.
 - Rekap shift untuk Kasir dibuka dari `UcShift`, bukan dari menu Laporan.
 
 ### Aturan shell
@@ -80,6 +80,7 @@ Submenu di dalam halaman (bukan menu sidebar):
 5. Halaman menerima data lewat method publik setelah `new` (contoh `AturData(...)`), bukan lewat constructor, agar tetap bisa dibuka di View Designer.
 6. Menu atau submenu baru wajib memperbarui tabel ini, `SusunMenu()`, dan `02-TASKS.md` pada commit yang sama.
 7. Label menu ditulis dalam bahasa bisnis dan `UseMnemonic = false`, sehingga karakter `&` tampil apa adanya.
+8. Sebelum meninggalkan inventaris, panggil `UcInventaris.BolehTinggalkanHalaman()`. Konfirmasi yang ditolak mempertahankan halaman, judul, dan tombol aktif. Navigasi, logout, dan tutup jendela tidak boleh membuang input/draft tanpa konfirmasi; discard cukup ditanyakan satu kali per aksi.
 
 ## 4. Membuat UserControl Baru
 

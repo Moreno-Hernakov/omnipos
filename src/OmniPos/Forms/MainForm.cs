@@ -253,6 +253,12 @@ namespace OmniPos.Forms
 
         private void BukaMenu(string kunci, string judul, Button tombol)
         {
+            UcInventaris inventarisAktif = halamanAktif as UcInventaris;
+            if (inventarisAktif != null && !inventarisAktif.BolehTinggalkanHalaman())
+            {
+                return;
+            }
+
             TampilkanHalaman(kunci, judul);
 
             labelJudulHalaman.Text = judul;
@@ -300,6 +306,62 @@ namespace OmniPos.Forms
                     NamaPeran(pengguna.Role) + " - " + pengaturan.NamaCabang,
                     AmbilModulAktif());
                 return beranda;
+            } else if(kunci == "laporan")
+            {
+                UcLaporan laporan = new UcLaporan();
+                laporan.AturData(pengguna, pengaturan);
+                return laporan;
+            } else if (kunci == "dashboard")
+            {
+                UcDashboard dashboard = new UcDashboard();
+                dashboard.AturData(pengguna, pengaturan);
+                return dashboard;
+            }
+
+            if (kunci == "stok-masuk" || kunci == "stok-opname" ||
+                kunci == "stok-transfer" || kunci == "stok-mutasi")
+            {
+                UcInventaris inventaris = new UcInventaris();
+                inventaris.AturData(pengguna, pengaturan);
+                inventaris.PilihTab(kunci);
+                return inventaris;
+            }
+
+            if (kunci == "produk")
+            {
+                UcMasterProduk masterProduk = new UcMasterProduk();
+                masterProduk.AturData(pengguna, pengaturan);
+                return masterProduk;
+            }
+
+            if (kunci == "bahan")
+            {
+                UcBahanBaku bahanBaku = new UcBahanBaku();
+                bahanBaku.AturData(pengguna, pengaturan);
+                return bahanBaku;
+            }
+
+            if (kunci == "resep")
+            {
+                UcResepBOM resepBom = new UcResepBOM();
+                resepBom.AturData(pengguna, pengaturan);
+                return resepBom;
+            }
+
+            if (kunci == "pengaturan-toko")
+            {
+                UcPengaturanToko toko = new UcPengaturanToko();
+                toko.PenggunaLogin = pengguna;
+                toko.MuatData();
+                return toko;
+            }
+
+            if (kunci == "pengaturan-pengguna")
+            {
+                UcPengaturanPengguna dataPengguna = new UcPengaturanPengguna();
+                dataPengguna.PenggunaLogin = pengguna;
+                dataPengguna.MuatData();
+                return dataPengguna;
             }
 
             if (kunci == "kasir")
@@ -409,6 +471,24 @@ namespace OmniPos.Forms
             {
                 KeluarKarenaLogout = true;
                 Close();
+            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!e.Cancel)
+            {
+                UcInventaris inventarisAktif = halamanAktif as UcInventaris;
+                if (inventarisAktif != null && !inventarisAktif.BolehTinggalkanHalaman())
+                {
+                    e.Cancel = true;
+                }
+            }
+
+            if (e.Cancel)
+            {
+                KeluarKarenaLogout = false;
             }
         }
 

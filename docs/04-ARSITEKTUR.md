@@ -134,9 +134,13 @@ Contoh pola service: `AuthService.Login` mengembalikan `HasilLogin` dengan `Berh
 - Operasi multi-tabel wajib `MySqlTransaction` dan `rollback` saat gagal.
 - Transaksi penjualan membungkus header nota, detail nota, dan pemotongan stok dalam satu transaksi.
 - Setiap perubahan stok wajib menulis `stock_movements` dengan `stok_sebelum` dan `stok_sesudah` pada transaksi yang sama.
-- Sumber mutasi harus jelas: penjualan, restock, opname, transfer, atau void.
+- Sumber mutasi harus jelas: penjualan, restock, opname, transfer masuk/keluar, pembatalan transfer (`transfer_cancel`), atau void penjualan.
 - Batas modul: `TransactionService` menangani mutasi penjualan/hold/void; `InventoryService` menangani restock/opname/transfer. Tidak saling memanggil kode, hanya berbagi tabel `stock_movements`.
-- Uji kasus sukses dan kasus gagal/rollback.
+- `InventoryService` memiliki satu koneksi/transaksi per aksi. Repository menerima koneksi/transaksi caller dan tidak commit sendiri. Penguncian: konfigurasi yang relevan, cabang menurut ID naik, header transfer bila ada, master bahan saat harga berubah, lalu saldo menurut tipe/cabang/item. Saldo dibaca `FOR UPDATE`; update status transfer harus masih `pending`.
+- `RecipeService.HitungUlangHppBahan(koneksi, transaksi, rawMaterialId)` adalah integrasi terbatas restock harga: hitung ulang seluruh komponen resep menu terkait lintas cabang, bulatkan total sekali AwayFromZero 2 desimal, tanpa koneksi/commit sendiri atau mengubah snapshot nota. Dipanggil hanya saat F&B+BOM tersimpan aktif. CRUD/resep UI tetap T-14.
+- Writer produk, resep, dan harga/hapus bahan memvalidasi pengguna/flag aktual dalam transaksi ReadCommitted melalui gate konfigurasi/pengguna yang sama dengan inventaris, sebelum lock cabang/bahan/produk. Gate existing menserialisasi writer terkait; ini pilihan konsistensi, bukan peningkatan throughput. Service memiliki transaksi; ResepRepository menyimpan query resep/HPP tanpa commit. Save master F&B+BOM tidak menyertakan kolom HPP pada UPDATE.
+- Transfer retail memakai `BarisKirimTransfer` tanpa ID tujuan dari caller; service membentuk detail terselesaikan dengan produk tujuan dan snapshot katalog dalam transaksi kirim. Writer master mengunci katalog sebelum produk; terima memeriksa identitas kedua produk terhadap snapshot tanpa bergantung status aktif setelah dispatch. Pembatalan tetap memulihkan ledger asal tanpa mewajibkan identitas target sah. Migrasi001 membaca fixture16tabel beku; migrasi002 menguji kontrak17tabel secara terpisah.
+- Writer transaksi/master yang berbagi saldo/resep wajib memakai protokol penguncian kompatibel. Uji sukses, gagal/rollback, opname basi, proses ulang terminal, dan konkurensi. Seeder hanya fixture awal; bukan pengganti rekalkulasi runtime.
 
 ## 8. Gaya Kode
 

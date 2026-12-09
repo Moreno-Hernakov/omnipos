@@ -71,7 +71,7 @@ $OwnerMap = @{
     'Rangga'              = 'FxRangga'
     'Gregorius Priyagung' = 'gpriyagung633'
     'Valencia'            = 'Valencia0902'
-    'Raymond'             = $null
+    'Raymond'             = 'Regy23'
 }
 
 $repoRoot = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path))

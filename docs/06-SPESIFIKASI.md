@@ -95,8 +95,11 @@ Aturan:
 
 - Kode item harus unik.
 - Produk nonaktif tidak muncul di kasir.
-- HPP dihitung dari total takaran dikali harga bahan.
+- HPP dihitung dari total takaran dikali harga bahan, lalu dibulatkan sekali ke dua desimal (nilai tengah menjauh dari nol). Harga bahan berasal dari database saat simpan resep. Perubahan harga bahan global memperbarui HPP menu terkait lintas cabang jika F&B+BOM aktif; saat BOM mati, HPP manual dipertahankan.
 - Produk jasa tidak memiliki resep dan tidak memotong stok.
+- Produk baru memiliki stok nol; edit master tidak mengubah stok maupun memindahkan cabang produk existing. HPP F&B dengan BOM aktif hanya diperbarui melalui resep/perubahan harga bahan, bukan ditimpa dari editor master.
+- Tipe produk bersaldo atau sudah dipakai dalam resep, transaksi, mutasi, atau transfer tidak dapat diubah. Bahan bersaldo, beresep, atau memiliki histori mutasi/transfer tidak dapat dihapus; satuannya juga tidak dapat diganti. Koreksi nama/harga tetap diperbolehkan sesuai hak akses.
+- Takaran resep harus positif dan maksimal dua desimal; duplikat bahan atau referensi bahan yang sudah tidak tersedia ditolak tanpa menyimpan sebagian perubahan.
 
 ### 5.3 Kasir & Transaksi
 
@@ -127,10 +130,26 @@ Aturan:
 Aturan:
 
 - Setiap perubahan stok mencatat jumlah sebelum dan sesudah.
-- Setiap perubahan stok mencatat sumbernya: penjualan, restock, opname, transfer, atau void.
+- Sumber mutasi: `sale`, `restock`, `opname`, `transfer_out`, `transfer_in`, `void`, dan `transfer_cancel`. Ledger append-only; koreksi memakai mutasi baru, bukan menghapus riwayat.
 - Mutasi karena penjualan, hold, dan void dicatat oleh proses transaksi (T-20). Restock, opname, dan transfer dicatat oleh inventaris (T-22). Keduanya memakai tabel dan kolom `stock_movements` yang sama.
-- Stok dipisahkan per cabang.
-- Transfer memiliki status perjalanan dan tidak mengurangi stok dua kali.
+- Stok dipisahkan per cabang. Produk retail memakai saldo `products.stok`; bahan memakai `branch_materials` dengan identitas bahan global. Menu F&B dan jasa tidak menerima saldo produk jadi.
+- Aksi inventaris hanya untuk Super Admin atau Branch Manager aktif. Super Admin memilih satu cabang nyata; Branch Manager terkunci pada cabangnya. Validasi service memakai pengguna dan flag tersimpan, bukan hanya menu atau salinan sesi. Jika mode layar basi, aksi terkait ditolak dan pengguna diminta masuk ulang.
+- Qty retail bulat; qty bahan maksimal 2 desimal. Stok masuk harus > 0; stok fisik opname >= 0. Nilai tidak dipotong/dibulatkan diam-diam, saldo tidak boleh negatif atau melampaui kapasitas kolom.
+- Opname membandingkan stok sistem yang dilihat pengguna dengan saldo terkunci. Bila berubah, minta muat ulang tanpa menimpa perubahan baru. Selisih tidak nol wajib alasan; selisih nol tidak menulis ledger.
+- Harga bahan baru opsional; kosong berarti tetap, nilai 0 yang dipilih eksplisit sah. Perubahan harga dan rekalkulasi HPP menu terkait seluruh cabang commit bersama restock. Rekalkulasi hanya saat F&B dan BOM tersimpan aktif; saat BOM mati HPP manual dipertahankan. Snapshot HPP nota tidak diubah.
+- Dokumen restock opsional maksimal 50 karakter; keterangan maksimal 255. Peringatan menipis hanya bahan dengan stok <= stok_minimum; tidak ada ambang retail rekaan.
+
+#### 5.4.1 Transfer dan Upgrade Schema T-22
+
+- Tetap memakai database aktif `db_uas_pos`; upgrade T-22 hanya menambah `stock_transfer_details.tujuan_product_id` nullable dengan FK RESTRICT dan sumber `transfer_cancel`. Tidak membawa seluruh DB v2 atau perubahan settlement/shift. Database existing mengikuti migration terpisah; setup/seed bukan migration.
+- Transfer retail memakai identitas katalog global (`product_catalog`, SKU unik, satuan pcs); tiap cabang paling banyak satu produk per identitas termasuk produk nonaktif. Pilih barang asal dan cabang penerima; tujuan otomatis dari identitas yang sama, bukan nama/kode lokal atau pilihan pasangan bebas. Tanpa identitas/padanan aktif, kirim ditolak tanpa auto-clone. Harga/HPP tujuan tidak ditimpa; bahan tetap memakai identitas raw_materials global.
+- Kirim membuat `pending`, mengurangi asal sekali dan menulis `transfer_out`. Terima hanya dalam konteks cabang tujuan, menambah tujuan dan menulis `transfer_in`, status menjadi `completed`. Batal hanya dalam konteks asal untuk `pending`, mengembalikan jumlah mutasi kirim asli melalui `transfer_cancel`, status menjadi `cancelled`.
+- Detail retail baru menyimpan produk tujuan dan snapshot katalog. Terima mencocokkan sumber/tujuan dengan snapshot; nonaktif setelah kirim tidak menghalangi pending sah. Pembatalan memakai ledger asal dan tidak bergantung validitas tujuan. Identitas produk/katalog terpakai tidak boleh diganti melalui edit master biasa; harga/nama produk lokal tetap dapat diedit sesuai hak.
+- `completed`/`cancelled` terminal. Kunci header/saldo dan status bersyarat pada satu transaksi mencegah terima/batal ganda, termasuk dua pemanggil bersamaan. Produk yang dinonaktifkan sesudah kirim tetap boleh diterima/dipulihkan bila identitas/tipe/cabang tidak berubah.
+- Cabang header adalah cabang operasional; asal kirim read-only mengikutinya. Daftar menampilkan transfer masuk/keluar beserta rincian asal/tujuan/qty sebelum aksi. Metadata produk tujuan untuk Branch Manager bukan hak melihat saldo/riwayat cabang lain.
+- Nomor baru `TRF-<asal minimal 2 digit>-<yyyyMMdd>-<urut minimal 4 digit>`, urut per asal/hari di dalam transaksi. Nomor existing dipertahankan.
+- Upgrade002 terpisah dari001: CSV `product_id,sku,nama_barang` memetakan barang secara eksplisit, tanpa menebak nama. Pending retail harus terpetakan seidentitas dan ledger sehat sebelum DDL; pending buruk dibatalkan lewat build recovery lama terlebih dahulu. Histori final snapshotNULL tetap berpenanda belum terverifikasi. Backup teruji restore dan downtime seluruh writer wajib sebelum Apply; DDL parsial dilaporkan dan tidak diperbaiki otomatis.
+- Riwayat read-only mencakup item nonaktif dan pembatalan transfer. Periode memakai waktu mutasi dengan tanggal akhir inklusif; saldo hanya bermakna per item/satuan, bukan total lintas item. Kegagalan refresh setelah commit dilaporkan sebagai tersimpan dengan peringatan, bukan alasan mengirim ulang aksi.
 
 ### 5.5 Operasional Kasir & Layanan
 
@@ -196,6 +215,8 @@ Ketentuan umum:
 - Header memuat identitas toko, judul laporan, periode, dan filter.
 - Total pada laporan harus sama dengan data yang ditampilkan.
 - Transaksi tanpa pelanggan menampilkan `-` atau "Umum" pada kolom pelanggan.
+
+Tata letak halaman tiap jenis laporan ada di `08-MOCKUP-HALAMAN.md` §11.2. Satu jenis laporan = satu berkas PDF; jumlah halaman mengikuti baris data.
 
 ### 7.2 Dashboard Produk Terlaris
 

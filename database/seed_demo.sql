@@ -62,6 +62,18 @@ INSERT INTO `products` (`id`, `branch_id`, `category_id`, `kode_item`, `nama_pro
 (11, 2, 3, 'DRM-002', 'Kopi Susu Gula Aren', 'fnb', 24000.00, 0.00, 0.00, 1)
 ON DUPLICATE KEY UPDATE `id` = `id`;
 
+-- Identitas eksplisit demo instalasi baru; bukan migrasi produk existing.
+INSERT INTO product_catalog(id,sku,nama_barang,satuan,is_active) VALUES
+(1,'AIR-600','Air Mineral 600 ml','pcs',1),
+(2,'TEH-350','Teh Botol 350 ml','pcs',1),
+(3,'KERIPIK-68','Keripik Kentang 68 g','pcs',1),
+(4,'COKELAT-65','Cokelat Batang 65 g','pcs',1)
+ON DUPLICATE KEY UPDATE id=id;
+UPDATE products p JOIN product_catalog c ON c.sku=CASE p.id
+ WHEN 1 THEN 'AIR-600' WHEN 10 THEN 'AIR-600' WHEN 2 THEN 'TEH-350'
+ WHEN 3 THEN 'KERIPIK-68' WHEN 4 THEN 'COKELAT-65' END
+SET p.catalog_product_id=c.id WHERE p.tipe='retail' AND p.catalog_product_id IS NULL;
+
 -- --------------------------------------------------------
 -- Bahan baku mentah (harga beli per satuan)
 -- --------------------------------------------------------
