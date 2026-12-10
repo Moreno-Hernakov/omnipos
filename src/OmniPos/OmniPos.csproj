@@ -46,6 +46,12 @@
     <Compile Include="Program.cs" />
     <Compile Include="Tema.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Forms\DaftarNotaForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\DaftarNotaForm.Designer.cs">
+      <DependentUpon>DaftarNotaForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\LoginForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -64,11 +70,24 @@
     <Compile Include="Forms\OnboardingWizardForm.Designer.cs">
       <DependentUpon>OnboardingWizardForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\StrukPreviewForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\StrukPreviewForm.Designer.cs">
+      <DependentUpon>StrukPreviewForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\StrukPrinter.cs" />
     <Compile Include="Controls\UcBeranda.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\UcBeranda.Designer.cs">
       <DependentUpon>UcBeranda.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcKasir.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcKasir.Designer.cs">
+      <DependentUpon>UcKasir.cs</DependentUpon>
     </Compile>
     <Compile Include="Controls\UcSegeraHadir.cs">
       <SubType>UserControl</SubType>
@@ -122,6 +141,33 @@
     <Compile Include="Controls\UcPengaturanPengguna.Designer.cs">
       <DependentUpon>UcPengaturanPengguna.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\UcServis.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcServis.Designer.cs">
+      <DependentUpon>UcServis.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcShift.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcShift.Designer.cs">
+      <DependentUpon>UcShift.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Models\DataStruk.cs" />
+    <Compile Include="Models\HasilServis.cs" />
+    <Compile Include="Models\HasilShift.cs" />
+    <Compile Include="Models\HasilTransaksi.cs" />
+    <Compile Include="Models\ItemKeranjang.cs" />
+    <Compile Include="Models\KategoriOption.cs" />
+    <Compile Include="Models\PelangganRingkas.cs" />
+    <Compile Include="Models\PermintaanPelunasanHold.cs" />
+    <Compile Include="Models\PermintaanTransaksi.cs" />
+    <Compile Include="Models\ProdukKasir.cs" />
+    <Compile Include="Models\ServiceJob.cs" />
+    <Compile Include="Models\Shift.cs" />
+    <Compile Include="Models\TeknisiOption.cs" />
+    <Compile Include="Models\Transaksi.cs" />
+    <Compile Include="Models\TransaksiDetail.cs" />
     <Compile Include="Models\User.cs" />
     <Compile Include="Models\PengaturanAplikasi.cs" />
     <Compile Include="Models\DataOnboarding.cs" />
@@ -148,13 +194,19 @@
     <Compile Include="Repositories\ProdukRepository.cs" />
     <Compile Include="Repositories\BahanBakuRepository.cs" />
     <Compile Include="Repositories\ResepRepository.cs" />
+    <Compile Include="Repositories\ServisRepository.cs" />
+    <Compile Include="Repositories\ShiftRepository.cs" />
+    <Compile Include="Repositories\TransaksiRepository.cs" />
     <Compile Include="Repositories\UserRepository.cs" />
     <Compile Include="Repositories\PengaturanRepository.cs" />
     <Compile Include="Services\HasilOperasi.cs" />
     <Compile Include="Services\MasterProdukService.cs" />
     <Compile Include="Services\RecipeService.cs" />
     <Compile Include="Services\AuthService.cs" />
+    <Compile Include="Services\ServisService.cs" />
+    <Compile Include="Services\ShiftService.cs" />
     <Compile Include="Services\SistemService.cs" />
+    <Compile Include="Services\StrukService.cs" />
     <Compile Include="Services\PengaturanService.cs" />
     <Compile Include="Models\DataInventaris.cs" />
     <Compile Include="Repositories\InventoryRepository.cs" />
@@ -175,6 +227,7 @@
     <Compile Include="Repositories\ReportRepository.cs" />
     <Compile Include="Services\ReportService.cs" />
     <Compile Include="Reports\Laporan.cs" />
+    <Compile Include="Services\TransactionService.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Reports\*.frx">
