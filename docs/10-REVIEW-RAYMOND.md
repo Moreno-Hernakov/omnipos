@@ -1,10 +1,10 @@
 # Pre-merge review Raymond
 
-**Keputusan terbaru: GO untuk kandidat lokal `review/raymond-premerge` setelah perbaikan integrasi dan verifikasi di bawah.** Commit remote Raymond `9913387` saja masih memiliki temuan pada riwayat review di bagian berikutnya.
+**Keputusan terbaru: GO.** Kandidat terverifikasi sudah disimpan sebagai merge commit `ca6cd46` (parent `main` `9f5b5da` dan Raymond `9913387`), lalu `main` lokal di-fast-forward ke commit tersebut. Commit remote Raymond `9913387` saja masih memiliki temuan pada riwayat review di bagian berikutnya.
 
 ## Hasil perbaikan integrasi lokal — 10 Des 2026
 
-Source koreksi `9913387` disinkronkan ke branch integrasi dengan mempertahankan resolusi Cabang/csproj. Tidak merge ke `main`, commit, push, menutup issue, mengubah `App.config` lokal atau DB kerja. Kandidat masih berupa working tree branch integrasi dengan merge lama pending; source perbaikan harus ikut disimpan sebelum integrasi final, bukan hanya mengambil tip remote Raymond.
+Source koreksi `9913387` disinkronkan ke branch integrasi dengan mempertahankan resolusi Cabang/csproj, lalu disimpan beserta seluruh perbaikan dan regresi lokal pada `ca6cd46`. `App.config` lokal dikecualikan dari commit dan hash file tetap sama. Tidak menutup issue atau memutasi DB kerja. Status push dan hasil verifikasi pascamerge dicatat di konteks workspace.
 
 Perbaikan:
 - Checkout membaca resep/HPP pada `ReadCommitted`; alokasi nomor nota diserialisasi lewat lock cabang, suffix diurut numerik. Urutan writer checkout/pelunasan/void diseragamkan cabang → shift → header/item untuk menghindari inversi lock cabang/header.
