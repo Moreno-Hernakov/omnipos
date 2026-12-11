@@ -33,38 +33,21 @@ namespace OmniPos.Repositories
             return hasil;
         }
 
-        // Menyimpan beberapa kunci sekaligus dalam satu transaksi agar profil toko tidak setengah berubah.
-        public void SimpanNilai(Dictionary<string, string> nilai)
+        // Gate yang sama dengan inventaris/master, sebelum lock akun atau cabang.
+        public void KunciKonfigurasi(MySqlConnection koneksi, MySqlTransaction transaksi)
         {
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+            const string query =
+                "SELECT setting_key, setting_value FROM app_config " +
+                "WHERE setting_key IN ('enable_fnb', 'enable_multi_branch', 'enable_recipe_bom', 'enable_retail') " +
+                "ORDER BY setting_key FOR UPDATE";
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            using (MySqlDataReader pembaca = perintah.ExecuteReader())
             {
-                koneksi.Open();
-
-                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
-                {
-                    try
-                    {
-                        SimpanNilai(koneksi, transaksi, nilai);
-                        transaksi.Commit();
-                    }
-                    catch
-                    {
-                        try
-                        {
-                            transaksi.Rollback();
-                        }
-                        catch (MySqlException)
-                        {
-                            // Rollback gagal tidak boleh menutupi error asli.
-                        }
-
-                        throw;
-                    }
-                }
+                while (pembaca.Read()) { }
             }
         }
 
-        // Versi transaksional agar caller bisa menggabungkan validasi otorisasi dan write dalam transaksi yang sama.
+        // Semua tulisan memakai transaksi yang juga memegang lock validasi actor.
         public void SimpanNilai(
             MySqlConnection koneksi,
             MySqlTransaction transaksi,
@@ -83,28 +66,6 @@ namespace OmniPos.Repositories
                     perintah.ExecuteNonQuery();
                 }
             }
-        }
-
-        public Dictionary<string, string> AmbilSemua(MySqlConnection koneksi, MySqlTransaction transaksi)
-        {
-            Dictionary<string, string> hasil = new Dictionary<string, string>();
-            const string query = "SELECT setting_key, setting_value FROM app_config";
-
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
-            using (MySqlDataReader pembaca = perintah.ExecuteReader())
-            {
-                while (pembaca.Read())
-                {
-                    string kunci = pembaca.GetString("setting_key");
-                    string nilai = pembaca.IsDBNull(pembaca.GetOrdinal("setting_value"))
-                        ? ""
-                        : pembaca.GetString("setting_value");
-
-                    hasil[kunci] = nilai;
-                }
-            }
-
-            return hasil;
         }
 
         // Kunci baris config agar pembacaan flag konsisten dengan writer lain dalam transaksi.

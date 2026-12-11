@@ -146,8 +146,9 @@ namespace OmniPos.Services
                 using (MySqlConnection koneksi = KoneksiDB.GetConnection())
                 {
                     koneksi.Open();
-                    using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction(System.Data.IsolationLevel.ReadCommitted))
                     {
+                        pengaturanRepository.KunciKonfigurasi(koneksi, transaksi);
                         if (!aksesService.PastikanSuperAdminAktif(koneksi, transaksi, penggunaLogin, out pesan))
                         {
                             transaksi.Rollback();

@@ -12,6 +12,8 @@ namespace OmniPos.Services
     {
         private readonly UserRepository userRepository;
         private readonly AksesService aksesService;
+        private readonly PengaturanRepository pengaturanRepository = new PengaturanRepository();
+        private readonly CabangRepository cabangRepository = new CabangRepository();
 
         public PenggunaService()
         {
@@ -50,8 +52,11 @@ namespace OmniPos.Services
                 using (MySqlConnection koneksi = KoneksiDB.GetConnection())
                 {
                     koneksi.Open();
-                    using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction(System.Data.IsolationLevel.ReadCommitted))
                     {
+                        pengaturanRepository.KunciKonfigurasi(koneksi, transaksi);
+                        if (calon.BranchId.HasValue && calon.BranchId.Value > 0)
+                            cabangRepository.Kunci(koneksi, transaksi, calon.BranchId.Value);
                         if (!aksesService.PastikanSuperAdminAktif(koneksi, transaksi, penggunaLogin, out pesan))
                         {
                             transaksi.Rollback();
@@ -125,8 +130,12 @@ namespace OmniPos.Services
                 using (MySqlConnection koneksi = KoneksiDB.GetConnection())
                 {
                     koneksi.Open();
-                    using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction(System.Data.IsolationLevel.ReadCommitted))
                     {
+                        pengaturanRepository.KunciKonfigurasi(koneksi, transaksi);
+                        User awal = userRepository.CariBerdasarkanId(koneksi, transaksi, userId);
+                        if (awal != null && awal.BranchId.HasValue && awal.BranchId.Value > 0)
+                            cabangRepository.Kunci(koneksi, transaksi, awal.BranchId.Value);
                         if (!aksesService.PastikanSuperAdminAktif(koneksi, transaksi, penggunaLogin, out pesan))
                         {
                             transaksi.Rollback();

@@ -36,6 +36,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="IntegrationChecks.cs" />
+    <Compile Include="BagasChecks.cs" />
     <Compile Include="RaymondChecks.cs" />
     <Compile Include="RaymondRepairChecks.cs" />
     <Compile Include="TestSupport.cs" />

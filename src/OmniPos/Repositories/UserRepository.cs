@@ -93,12 +93,22 @@ namespace OmniPos.Repositories
             }
         }
 
-        // Dipakai oleh validasi otorisasi di dalam transaksi write; kunci baris actor sampai commit/rollback.
+        public User CariBerdasarkanId(MySqlConnection koneksi, MySqlTransaction transaksi, int id)
+        {
+            return CariDalamTransaksi(koneksi, transaksi, id, false);
+        }
+
+        // Lock akun saja. JOIN locking akan ikut mengunci cabang dan berbalik dengan checkout.
         public User CariBerdasarkanIdUntukKunci(MySqlConnection koneksi, MySqlTransaction transaksi, int id)
         {
-            const string query =
-                "SELECT u.id, u.branch_id, u.username, u.password_hash, u.nama_lengkap, u.role, u.is_active, " +
-                "b.nama_cabang FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = @id LIMIT 1 FOR UPDATE";
+            return CariDalamTransaksi(koneksi, transaksi, id, true);
+        }
+
+        private User CariDalamTransaksi(MySqlConnection koneksi, MySqlTransaction transaksi, int id, bool kunci)
+        {
+            string query =
+                "SELECT id, branch_id, username, password_hash, nama_lengkap, role, is_active, " +
+                "'' AS nama_cabang FROM users WHERE id = @id LIMIT 1" + (kunci ? " FOR UPDATE" : "");
 
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
@@ -116,21 +126,6 @@ namespace OmniPos.Repositories
             }
         }
 
-        public bool UsernameDipakai(string username, int kecualiUserId)
-        {
-            const string query = "SELECT COUNT(*) FROM users WHERE username = @username AND id <> @id";
-
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
-            {
-                perintah.Parameters.AddWithValue("@username", username);
-                perintah.Parameters.AddWithValue("@id", kecualiUserId);
-                koneksi.Open();
-
-                return Convert.ToInt32(perintah.ExecuteScalar()) > 0;
-            }
-        }
-
         public bool UsernameDipakai(
             MySqlConnection koneksi,
             MySqlTransaction transaksi,
@@ -144,35 +139,6 @@ namespace OmniPos.Repositories
                 perintah.Parameters.AddWithValue("@username", username);
                 perintah.Parameters.AddWithValue("@id", kecualiUserId);
                 return Convert.ToInt32(perintah.ExecuteScalar()) > 0;
-            }
-        }
-
-        public int HitungSuperAdminAktif(int kecualiUserId)
-        {
-            const string query =
-                "SELECT COUNT(*) FROM users WHERE role = 'super_admin' AND is_active = 1 AND id <> @id";
-
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
-            {
-                perintah.Parameters.AddWithValue("@id", kecualiUserId);
-                koneksi.Open();
-
-                return Convert.ToInt32(perintah.ExecuteScalar());
-            }
-        }
-
-        public int Tambah(User pengguna)
-        {
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            {
-                koneksi.Open();
-                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
-                {
-                    int id = Tambah(koneksi, transaksi, pengguna);
-                    transaksi.Commit();
-                    return id;
-                }
             }
         }
 
@@ -193,26 +159,6 @@ namespace OmniPos.Repositories
                 perintah.ExecuteNonQuery();
                 return Convert.ToInt32(perintah.LastInsertedId);
             }
-        }
-
-        // passwordHashBaru null berarti password lama dipertahankan.
-        public void Ubah(User pengguna, string passwordHashBaru)
-        {
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            {
-                koneksi.Open();
-                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
-                {
-                    Ubah(koneksi, transaksi, pengguna, passwordHashBaru);
-                    transaksi.Commit();
-                }
-            }
-        }
-
-        // Overload lama dipertahankan untuk kompatibilitas caller; guard dihitung dari state aktual terkunci.
-        public void Ubah(User pengguna, string passwordHashBaru, bool guardSuperAdminAktif)
-        {
-            Ubah(pengguna, passwordHashBaru);
         }
 
         // Guard dihitung dari state target aktual + proposed state di transaksi yang sama.

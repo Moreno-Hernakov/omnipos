@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using MySql.Data.MySqlClient;
 using OmniPos.Models;
@@ -53,24 +54,18 @@ namespace OmniPos.Repositories
             }
         }
 
-        // Cabang baru selalu bukan pusat; status pusat hanya ditentukan saat onboarding.
-        public void Tambah(Cabang cabang)
+        public void Kunci(MySqlConnection koneksi, MySqlTransaction transaksi, int id)
         {
-            const string query =
-                "INSERT INTO branches (nama_cabang, alamat, no_telp, is_pusat) " +
-                "VALUES (@nama, @alamat, @telepon, 0)";
-
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
+            const string query = "SELECT id FROM branches WHERE id = @id FOR UPDATE";
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
-                perintah.Parameters.AddWithValue("@nama", cabang.NamaCabang);
-                perintah.Parameters.AddWithValue("@alamat", cabang.Alamat);
-                perintah.Parameters.AddWithValue("@telepon", cabang.NoTelp);
-                koneksi.Open();
-                perintah.ExecuteNonQuery();
+                perintah.Parameters.AddWithValue("@id", id);
+                if (perintah.ExecuteScalar() == null)
+                    throw new InvalidOperationException("Cabang yang dipilih tidak ditemukan.");
             }
         }
 
+        // Cabang baru selalu bukan pusat; status pusat hanya ditentukan saat onboarding.
         public void Tambah(MySqlConnection koneksi, MySqlTransaction transaksi, Cabang cabang)
         {
             const string query =
@@ -87,23 +82,6 @@ namespace OmniPos.Repositories
         }
 
         // is_pusat sengaja tidak diubah dari halaman pengaturan.
-        public void Ubah(Cabang cabang)
-        {
-            const string query =
-                "UPDATE branches SET nama_cabang = @nama, alamat = @alamat, no_telp = @telepon WHERE id = @id";
-
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
-            {
-                perintah.Parameters.AddWithValue("@nama", cabang.NamaCabang);
-                perintah.Parameters.AddWithValue("@alamat", cabang.Alamat);
-                perintah.Parameters.AddWithValue("@telepon", cabang.NoTelp);
-                perintah.Parameters.AddWithValue("@id", cabang.Id);
-                koneksi.Open();
-                perintah.ExecuteNonQuery();
-            }
-        }
-
         public void Ubah(MySqlConnection koneksi, MySqlTransaction transaksi, Cabang cabang)
         {
             const string query =

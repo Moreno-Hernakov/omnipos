@@ -68,8 +68,10 @@ namespace OmniPos.Services
                 using (MySqlConnection koneksi = KoneksiDB.GetConnection())
                 {
                     koneksi.Open();
-                    using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction(System.Data.IsolationLevel.ReadCommitted))
                     {
+                        pengaturanRepository.KunciKonfigurasi(koneksi, transaksi);
+                        if (cabang.Id != 0) cabangRepository.Kunci(koneksi, transaksi, cabang.Id);
                         if (!aksesService.PastikanSuperAdminAktif(koneksi, transaksi, penggunaLogin, out pesan))
                         {
                             transaksi.Rollback();
@@ -105,6 +107,11 @@ namespace OmniPos.Services
                     }
                 }
             }
+            catch (InvalidOperationException ex)
+            {
+                pesan = ex.Message;
+                return false;
+            }
             catch (MySqlException ex)
             {
                 Debug.WriteLine("Simpan cabang gagal: " + ex.Message);
@@ -125,12 +132,6 @@ namespace OmniPos.Services
             }
         }
 
-        private bool AmbilMultiBranchAktif()
-        {
-            Dictionary<string, string> data = pengaturanRepository.AmbilSemua();
-            return BacaFlagMultiBranch(data);
-        }
-
         private bool AmbilMultiBranchAktif(MySqlConnection koneksi, MySqlTransaction transaksi)
         {
             string nilai = pengaturanRepository.AmbilNilaiUntukKunci(koneksi, transaksi, "enable_multi_branch");
@@ -144,17 +145,5 @@ namespace OmniPos.Services
             return nilai == "1";
         }
 
-        private bool BacaFlagMultiBranch(Dictionary<string, string> data)
-        {
-            string nilai;
-
-            if (data.TryGetValue("enable_multi_branch", out nilai))
-            {
-                return nilai == "1";
-            }
-
-            // Konsisten dengan pembacaan flag lain: bila kunci tidak ada, anggap aktif.
-            return true;
-        }
     }
 }
