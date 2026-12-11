@@ -11,10 +11,14 @@ namespace OmniPos.Services
     public class CabangService
     {
         private readonly CabangRepository cabangRepository;
+        private readonly AksesService aksesService;
+        private readonly PengaturanRepository pengaturanRepository;
 
         public CabangService()
         {
             cabangRepository = new CabangRepository();
+            aksesService = new AksesService();
+            pengaturanRepository = new PengaturanRepository();
         }
 
         public List<Cabang> AmbilSemua()
@@ -26,9 +30,8 @@ namespace OmniPos.Services
         {
             pesan = "";
 
-            if (penggunaLogin == null || penggunaLogin.Role != "super_admin")
+            if (!aksesService.PastikanSuperAdminAktif(penggunaLogin, out pesan))
             {
-                pesan = "Hanya Super Admin yang dapat mengubah data cabang.";
                 return false;
             }
 
@@ -39,7 +42,14 @@ namespace OmniPos.Services
             }
 
             // Cabang tambahan tidak boleh dibuat saat multi-cabang mati; cabang lama masih boleh diubah.
-            if (!multiBranch && cabang.Id == 0)
+            // Baca flag aktual dari DB agar halaman yang sudah terbuka tidak memakai nilai stale.
+            bool multiBranchAktif = multiBranch;
+            if (cabang.Id == 0)
+            {
+                multiBranchAktif = AmbilMultiBranchAktif();
+            }
+
+            if (!multiBranchAktif && cabang.Id == 0)
             {
                 pesan = "Multi-cabang sedang dimatikan. Aktifkan dulu di menu Profil Toko.";
                 return false;
@@ -97,6 +107,20 @@ namespace OmniPos.Services
                 pesan = "Tidak dapat terhubung ke database. Coba lagi atau hubungi administrator.";
                 return false;
             }
+        }
+
+        private bool AmbilMultiBranchAktif()
+        {
+            Dictionary<string, string> data = pengaturanRepository.AmbilSemua();
+            string nilai;
+
+            if (data.TryGetValue("enable_multi_branch", out nilai))
+            {
+                return nilai == "1";
+            }
+
+            // Konsisten dengan pembacaan flag lain: bila kunci tidak ada, anggap aktif.
+            return true;
         }
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Windows.Forms;
+using OmniPos.Forms;
 using OmniPos.Models;
 using OmniPos.Services;
 
@@ -237,6 +238,7 @@ namespace OmniPos.Controls
             {
                 labelPesanCabang.Text = pesan;
                 MessageBox.Show(pesan, "Data Cabang", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                TanganiSesiTidakValid(pesan);
                 return;
             }
 
@@ -285,6 +287,7 @@ namespace OmniPos.Controls
             {
                 labelPesanPengguna.Text = pesan;
                 MessageBox.Show(pesan, "Data Pengguna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                TanganiSesiTidakValid(pesan);
                 return;
             }
 
@@ -322,10 +325,26 @@ namespace OmniPos.Controls
             {
                 labelPesanPengguna.Text = pesan;
                 MessageBox.Show(pesan, "Data Pengguna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                TanganiSesiTidakValid(pesan);
                 return;
             }
 
             MuatData();
+        }
+
+        private void TanganiSesiTidakValid(string pesan)
+        {
+            if (pesan != PesanAkses.SesiTidakValid)
+            {
+                return;
+            }
+
+            MainForm main = FindForm() as MainForm;
+
+            if (main != null)
+            {
+                main.PaksaKeluarKarenaSesi(pesan);
+            }
         }
     }
 }

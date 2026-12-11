@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Forms;
+using OmniPos.Forms;
 using OmniPos.Models;
 using OmniPos.Services;
 
@@ -117,6 +118,17 @@ namespace OmniPos.Controls
             {
                 labelPesan.Text = pesan;
                 MessageBox.Show(pesan, "Profil Toko", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+
+                if (pesan == PesanAkses.SesiTidakValid)
+                {
+                    MainForm main = FindForm() as MainForm;
+
+                    if (main != null)
+                    {
+                        main.PaksaKeluarKarenaSesi(pesan);
+                    }
+                }
+
                 return;
             }
 

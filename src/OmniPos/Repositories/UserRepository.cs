@@ -148,6 +148,13 @@ namespace OmniPos.Repositories
         // passwordHashBaru null berarti password lama dipertahankan.
         public void Ubah(User pengguna, string passwordHashBaru)
         {
+            Ubah(pengguna, passwordHashBaru, false);
+        }
+
+        // guardSuperAdminAktif: saat true, cek dan update dijalankan atomik agar
+        // dua sesi tidak bisa menonaktifkan/menurunkan Super Admin aktif terakhir bersamaan.
+        public void Ubah(User pengguna, string passwordHashBaru, bool guardSuperAdminAktif)
+        {
             string query =
                 "UPDATE users SET username = @username, nama_lengkap = @nama, role = @role, " +
                 "branch_id = @cabang, is_active = @aktif";
@@ -160,22 +167,61 @@ namespace OmniPos.Repositories
             query += " WHERE id = @id";
 
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
             {
-                perintah.Parameters.AddWithValue("@username", pengguna.Username);
-                perintah.Parameters.AddWithValue("@nama", pengguna.NamaLengkap);
-                perintah.Parameters.AddWithValue("@role", pengguna.Role);
-                perintah.Parameters.AddWithValue("@cabang", pengguna.BranchId);
-                perintah.Parameters.AddWithValue("@aktif", pengguna.IsActive);
-                perintah.Parameters.AddWithValue("@id", pengguna.Id);
-
-                if (passwordHashBaru != null)
-                {
-                    perintah.Parameters.AddWithValue("@hash", passwordHashBaru);
-                }
-
                 koneksi.Open();
-                perintah.ExecuteNonQuery();
+                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                {
+                    if (guardSuperAdminAktif)
+                    {
+                        const string queryKunci =
+                            "SELECT id FROM users WHERE role = 'super_admin' AND is_active = 1 FOR UPDATE";
+
+                        int jumlahSuperAdminAktif = 0;
+                        bool targetMasihSuperAdminAktif = false;
+
+                        using (MySqlCommand perintahKunci = new MySqlCommand(queryKunci, koneksi, transaksi))
+                        using (MySqlDataReader pembaca = perintahKunci.ExecuteReader())
+                        {
+                            while (pembaca.Read())
+                            {
+                                jumlahSuperAdminAktif++;
+
+                                if (pembaca.GetInt32("id") == pengguna.Id)
+                                {
+                                    targetMasihSuperAdminAktif = true;
+                                }
+                            }
+                        }
+
+                        bool mencabutSuperAdmin =
+                            targetMasihSuperAdminAktif && (pengguna.Role != "super_admin" || !pengguna.IsActive);
+
+                        if (mencabutSuperAdmin && jumlahSuperAdminAktif <= 1)
+                        {
+                            transaksi.Rollback();
+                            throw new InvalidOperationException("SUPER_ADMIN_TERAKHIR");
+                        }
+                    }
+
+                    using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+                    {
+                        perintah.Parameters.AddWithValue("@username", pengguna.Username);
+                        perintah.Parameters.AddWithValue("@nama", pengguna.NamaLengkap);
+                        perintah.Parameters.AddWithValue("@role", pengguna.Role);
+                        perintah.Parameters.AddWithValue("@cabang", pengguna.BranchId);
+                        perintah.Parameters.AddWithValue("@aktif", pengguna.IsActive);
+                        perintah.Parameters.AddWithValue("@id", pengguna.Id);
+
+                        if (passwordHashBaru != null)
+                        {
+                            perintah.Parameters.AddWithValue("@hash", passwordHashBaru);
+                        }
+
+                        perintah.ExecuteNonQuery();
+                    }
+
+                    transaksi.Commit();
+                }
             }
         }
 

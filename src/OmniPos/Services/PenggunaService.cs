@@ -11,10 +11,12 @@ namespace OmniPos.Services
     public class PenggunaService
     {
         private readonly UserRepository userRepository;
+        private readonly AksesService aksesService;
 
         public PenggunaService()
         {
             userRepository = new UserRepository();
+            aksesService = new AksesService();
         }
 
         public List<User> AmbilSemua()
@@ -31,9 +33,8 @@ namespace OmniPos.Services
         {
             pesan = "";
 
-            if (penggunaLogin == null || penggunaLogin.Role != "super_admin")
+            if (!aksesService.PastikanSuperAdminAktif(penggunaLogin, out pesan))
             {
-                pesan = "Hanya Super Admin yang dapat mengelola pengguna.";
                 return false;
             }
 
@@ -95,10 +96,24 @@ namespace OmniPos.Services
                     string hashBaru = string.IsNullOrEmpty(password)
                         ? null
                         : AuthService.HitungSha256(password);
-                    userRepository.Ubah(calon, hashBaru);
+                    bool guardSuperAdminAktif = lama.Role == "super_admin"
+                        && (calon.Role != "super_admin" || !calon.IsActive);
+                    userRepository.Ubah(calon, hashBaru, guardSuperAdminAktif);
                 }
 
                 return true;
+            }
+            catch (InvalidOperationException ex)
+            {
+                if (ex.Message == "SUPER_ADMIN_TERAKHIR")
+                {
+                    pesan = "Harus ada minimal satu Super Admin aktif. Perubahan dibatalkan.";
+                    return false;
+                }
+
+                Debug.WriteLine("Simpan pengguna gagal: " + ex.Message);
+                pesan = "Data pengguna gagal disimpan. Periksa data lalu coba lagi.";
+                return false;
             }
             catch (MySqlException ex)
             {
@@ -123,6 +138,12 @@ namespace OmniPos.Services
         public bool Nonaktifkan(int userId, User penggunaLogin, out string pesan)
         {
             pesan = "";
+
+            if (!aksesService.PastikanSuperAdminAktif(penggunaLogin, out pesan))
+            {
+                return false;
+            }
+
             User pengguna;
 
             try

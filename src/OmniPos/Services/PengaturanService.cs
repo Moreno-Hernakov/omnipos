@@ -12,10 +12,12 @@ namespace OmniPos.Services
     public class PengaturanService
     {
         private readonly PengaturanRepository pengaturanRepository;
+        private readonly AksesService aksesService;
 
         public PengaturanService()
         {
             pengaturanRepository = new PengaturanRepository();
+            aksesService = new AksesService();
         }
 
         // Membaca app_config sekali, lalu menggabungkannya dengan nama cabang pengguna.
@@ -80,9 +82,8 @@ namespace OmniPos.Services
         {
             pesan = "";
 
-            if (penggunaLogin == null || penggunaLogin.Role != "super_admin")
+            if (!aksesService.PastikanSuperAdminAktif(penggunaLogin, out pesan))
             {
-                pesan = "Hanya Super Admin yang dapat mengubah profil toko.";
                 return false;
             }
 

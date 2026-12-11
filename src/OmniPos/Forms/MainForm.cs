@@ -20,6 +20,18 @@ namespace OmniPos.Forms
 
         public bool KeluarKarenaLogout { get; private set; }
 
+        public void PaksaKeluarKarenaSesi(string pesan)
+        {
+            if (IsDisposed || !IsHandleCreated)
+            {
+                return;
+            }
+
+            MessageBox.Show(pesan, "Sesi Berakhir", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            KeluarKarenaLogout = true;
+            Close();
+        }
+
         public User Pengguna
         {
             get { return pengguna; }
