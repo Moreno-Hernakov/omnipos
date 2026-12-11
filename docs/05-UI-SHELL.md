@@ -11,7 +11,7 @@ Cara membuat halaman dan menambahkannya ke menu. Aturan arsitektur ada di `04-AR
 | Title bar / taskbar | Ya | Tidak |
 | `ShowDialog` / `DialogResult` | Ya | Tidak |
 | Message loop sendiri | Ya | Ikut Form induk |
-| Nama di proyek | `LoginForm`, `MainForm`, `OnboardingWizardForm` | `UcBeranda`, `UcKasir`, `UcInventaris` |
+| Nama di proyek | `LoginForm`, `MainForm`, `OnboardingWizardForm` | `UcBeranda`, `UcKasir`, `UcStokMasuk` |
 
 Aturan:
 
@@ -54,10 +54,10 @@ Shell menampilkan sidebar, header, dan satu halaman di `panelKonten`. Tabel ini 
 | MASTER DATA | Produk & Kategori | `UcMasterProduk` | T-13 | Rangga | SA, BM | — |
 | MASTER DATA | Bahan Baku | `UcBahanBaku` | T-14 | Rangga | SA, BM | `enable_fnb` |
 | MASTER DATA | Resep & HPP | `UcResepBOM` | T-14 | Rangga | SA, BM | `enable_recipe_bom` |
-| INVENTARIS | Stok Masuk | `UcInventaris` | T-22 | Moreno | SA, BM | — |
-| INVENTARIS | Stok Opname | `UcInventaris` | T-22 | Moreno | SA, BM | — |
-| INVENTARIS | Transfer Stok | `UcInventaris` | T-22 | Moreno | SA, BM | `enable_multi_branch` |
-| INVENTARIS | Riwayat Mutasi | `UcInventaris` | T-22 | Moreno | SA, BM | — |
+| INVENTARIS | Stok Masuk | `UcStokMasuk` | T-22 | Moreno | SA, BM | — |
+| INVENTARIS | Stok Opname | `UcStokOpname` | T-22 | Moreno | SA, BM | — |
+| INVENTARIS | Transfer Stok | `UcTransferStok` | T-22 | Moreno | SA, BM | `enable_multi_branch` |
+| INVENTARIS | Riwayat Mutasi | `UcRiwayatMutasi` | T-22 | Moreno | SA, BM | — |
 | LAPORAN & ANALITIK | Laporan | `UcLaporan` | T-32 | Valencia | SA, BM | — |
 | LAPORAN & ANALITIK | Dashboard Produk Terlaris | `UcDashboard` | T-33 | Valencia | SA, BM | — |
 | PENGATURAN | Profil Toko | `UcPengaturanToko` | T-18 | Bagas | SA | — |
@@ -65,10 +65,11 @@ Shell menampilkan sidebar, header, dan satu halaman di `panelKonten`. Tabel ini 
 
 Keterangan role: SA = `super_admin`, BM = `branch_manager`, Kasir = `cashier`.
 
-Submenu di dalam halaman (bukan menu sidebar):
+Halaman dan submenu:
 
 - `UcLaporan` memuat empat jenis laporan lewat filter: penjualan, laba kotor, mutasi stok, dan rekap shift.
-- `UcInventaris` memuat empat halaman. Shell memanggil `AturData(User, PengaturanAplikasi)` lalu `PilihTab(kunciMenu)` dengan `stok-masuk`, `stok-opname`, `stok-transfer`, atau `stok-mutasi`; navigasi melalui menu sidebar tanpa strip tab tambahan. Constructor tetap tanpa akses database. Halaman Transfer tidak dipasang saat multi-cabang mati.
+- Empat menu inventaris membuka empat `UserControl` mandiri, tanpa host bersama dan tanpa strip tab: `stok-masuk` → `UcStokMasuk`, `stok-opname` → `UcStokOpname`, `stok-transfer` → `UcTransferStok`, `stok-mutasi` → `UcRiwayatMutasi`. Shell memanggil `AturData(User, PengaturanAplikasi)` pada halaman terpilih lalu langsung memasangnya. Constructor tetap tanpa akses database. Menu Transfer hanya dibuat saat multi-cabang aktif; bila `UcTransferStok` tetap dibuka pada konfigurasi tanpa multi-cabang, halaman menolak akses dan menonaktifkan aksi transfer tanpa memanggil service transfer.
+- Setiap halaman inventaris memiliki header cabang/status sendiri (pemilih cabang plus label status), sehingga tidak ada kontrol header bersama yang perlu disinkronkan.
 - Rekap shift untuk Kasir dibuka dari `UcShift`, bukan dari menu Laporan.
 
 ### Aturan shell
@@ -80,7 +81,7 @@ Submenu di dalam halaman (bukan menu sidebar):
 5. Halaman menerima data lewat method publik setelah `new` (contoh `AturData(...)`), bukan lewat constructor, agar tetap bisa dibuka di View Designer.
 6. Menu atau submenu baru wajib memperbarui tabel ini, `SusunMenu()`, dan `02-TASKS.md` pada commit yang sama.
 7. Label menu ditulis dalam bahasa bisnis dan `UseMnemonic = false`, sehingga karakter `&` tampil apa adanya.
-8. Sebelum meninggalkan inventaris, panggil `UcInventaris.BolehTinggalkanHalaman()`. Konfirmasi yang ditolak mempertahankan halaman, judul, dan tombol aktif. Navigasi, logout, dan tutup jendela tidak boleh membuang input/draft tanpa konfirmasi; discard cukup ditanyakan satu kali per aksi.
+8. Sebelum meninggalkan halaman, shell memeriksa guard hanya pada halaman yang memiliki draft: `UcStokMasuk.BolehTinggalkanHalaman()`, `UcStokOpname.BolehTinggalkanHalaman()`, dan `UcTransferStok.BolehTinggalkanHalaman()`. `UcRiwayatMutasi` read-only dan tidak punya guard. Helper `BolehTinggalkanHalamanAktif()` di `MainForm` memeriksa tipe halaman aktif lalu memanggil guard yang sesuai (selain tiga itu dianggap boleh). Konfirmasi yang ditolak mempertahankan halaman, judul, dan tombol menu aktif. Navigasi, logout, dan tutup jendela tidak boleh membuang input/draft tanpa konfirmasi; discard cukup ditanyakan satu kali per aksi.
 
 ## 4. Membuat UserControl Baru
 
@@ -123,6 +124,40 @@ Langkah:
 3. Kirim data lewat method publik setelah `new`; jangan lewat constructor.
 4. Perbarui tabel peta menu di dokumen ini.
 5. Uji dengan login role yang berhak dan role yang tidak berhak.
+
+Kontrak dispatch inventaris: satu kunci menu, satu class halaman, tanpa perantara.
+
+```csharp
+if (kunci == "stok-masuk")
+{
+    UcStokMasuk halaman = new UcStokMasuk();
+    halaman.AturData(pengguna, pengaturan);
+    return halaman;
+}
+
+if (kunci == "stok-opname")
+{
+    UcStokOpname halaman = new UcStokOpname();
+    halaman.AturData(pengguna, pengaturan);
+    return halaman;
+}
+
+if (kunci == "stok-transfer")
+{
+    UcTransferStok halaman = new UcTransferStok();
+    halaman.AturData(pengguna, pengaturan);
+    return halaman;
+}
+
+if (kunci == "stok-mutasi")
+{
+    UcRiwayatMutasi halaman = new UcRiwayatMutasi();
+    halaman.AturData(pengguna, pengaturan);
+    return halaman;
+}
+```
+
+Tidak ada host bersama atau strip tab di antara menu dan halaman.
 
 Kalau bukan owner shell: cukup serahkan nama class dan kunci menu ke Moreno. Jangan edit `MainForm`.
 
@@ -187,6 +222,7 @@ Aturan:
 - Login sebagai Super Admin, Branch Manager, dan Kasir; menu yang muncul sesuai role.
 - Matikan feature flag di `app_config`; menu terkait hilang tanpa error.
 - Klik semua menu bergantian beberapa kali; tidak ada kontrol menumpuk dan tidak ada error disposal.
+- Empat menu inventaris membuka `UcStokMasuk`, `UcStokOpname`, `UcTransferStok`, dan `UcRiwayatMutasi` masing-masing; isi draft yang ditolak konfirmasi tetap utuh, dan Riwayat Mutasi tidak memunculkan konfirmasi draft.
 - Halaman yang belum dibuat menampilkan `UcSegeraHadir`, bukan crash.
 - Tombol Keluar kembali ke login dengan bersih.
 - Layout tidak bertumpuk di skala 100%.

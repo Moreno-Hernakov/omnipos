@@ -55,7 +55,7 @@ $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Curren
 | `src/OmniPos/Controls/UcMasterProduk*`, `UcKategori*` | Rangga | — |
 | `src/OmniPos/Controls/UcBahanBaku*`, `UcResepBOM*` | Rangga | Moreno (HPP) |
 | `src/OmniPos/Controls/UcKasir*` | Raymond | — |
-| `src/OmniPos/Controls/UcInventaris*` | Moreno | Raymond |
+| `src/OmniPos/Controls/UcStokMasuk*`, `UcStokOpname*`, `UcTransferStok*`, `UcRiwayatMutasi*` | Moreno | Raymond |
 | `src/OmniPos/Controls/UcShift*` | Raymond | — |
 | `src/OmniPos/Controls/UcServis*` | Raymond | — |
 | `src/OmniPos/Controls/UcLaporan*` | Valencia | — |

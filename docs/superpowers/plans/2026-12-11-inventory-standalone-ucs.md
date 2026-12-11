@@ -23,7 +23,7 @@
 ## Review Focus and Owning Verification
 
 1. Dirty restock, opname, or transfer drafts remain intact when the user rejects navigation/logout/close; targeted UI case `draft-guard-navigation-close-logout`.
-2. Branch Manager stays locked to its branch while Super Admin can choose an allowed branch; target `control-state-and-low-stock` and shell dispatch case.
+2. Branch Manager stays locked to its branch while Super Admin can choose an allowed branch; target `inventory-control-state-and-low-stock` and shell dispatch case.
 3. Direct transfer UI with multi-branch disabled makes no transfer-service query/action and reports access unavailable; target control-state test.
 4. Transfer selection/detail survives branch changes and refresh; preserve its existing E2E assertions in `login-restock-opname-transfer-history-e2e`.
 5. A committed restock whose following refresh fails still reports “saved, refresh failed” and never retries the write; target `save-confirm-before-refresh`.
@@ -42,66 +42,55 @@
 - Delete `src/OmniPos/Controls/UcInventaris.cs` and `.Designer.cs` only after `rg` shows no active references.
 - Outside the sub-repo: update `ctx/uas.md` after final verification with actual changed paths/results; do not update task completion status.
 
-## Task 1: Migrate UI Contract Assertions and Register the New Pages
+## Task 1: Make All Inventory Menus Standalone
 
-**Files:** `tools/inventory-tests/UiChecks.cs`; `src/OmniPos/OmniPos.csproj`; four extracted control pairs.
+**Files:** four inventory UC pairs; `src/OmniPos/Forms/MainForm.cs`; `src/OmniPos/OmniPos.csproj`; `tools/inventory-tests/Program.cs`; `tools/inventory-tests/UiChecks.cs`; remove `UcInventaris.cs` and `.Designer.cs`.
 
-- Review the four partial extraction files for accidental cross-page fields/events and dead helpers. Correct only issues required to match the approved design; do not alter service/repository logic.
-- Register all eight control source/Designer files in the non-SDK project; each main file gets `<SubType>UserControl</SubType>` and its Designer gets correct `<DependentUpon>ClassName.cs</DependentUpon>`.
-- Migrate `ControlState` to separate UcStokMasuk, UcStokOpname, UcTransferStok and UcRiwayatMutasi instances. Keep current stock precision, low-stock, branch restriction and grid read-only assertions. Replace hidden-tab assertions with standalone control state and multi-branch-disabled transfer denial/action-disabled assertions.
-- Migrate direct transfer tests (`CatalogIdentityJourney`) to UcTransferStok; preserve target identity and invalid-target assertions.
-- Migrate `SaveFlow` to UcStokMasuk and keep exact commit-before-refresh, read privilege failure, stored status, cleared form and one-ledger assertions.
-- Migrate UI helpers to typed lookups or a plain `Control`/`UserControl` lookup. Remove `CurrentInventory` and every UcInventaris use from UiChecks.
-- Keep assertions meaningful and verify each standalone UC has exactly its own page body; never assert merely file names or line counts.
+- First add a focused UI regression case proving that each sidebar key displays the correct direct UC type in `panelKonten`, with one active page. Register it in `Program.BuildCases` and migrate the existing inventory UI assertions while preserving real service-backed scenarios. Do not alter production UI before running this test against the old shell and observing expected failure (`UcInventaris` rather than the requested standalone type).
+- Register the four extracted UC `.cs` / Designer pairs in the non-SDK project using proper `SubType` and `DependentUpon`; keep each new UC direct and page-scoped. Review the four existing extraction pairs for control/event consistency and remove dead helpers only when clearly unused.
+- Replace `MainForm.BuatHalaman` combined `UcInventaris` branch with direct routing: `stok-masuk`→`UcStokMasuk`, `stok-opname`→`UcStokOpname`, `stok-transfer`→`UcTransferStok`, `stok-mutasi`→`UcRiwayatMutasi`. Call `AturData` then return.
+- Add small `BolehTinggalkanHalamanAktif()` helper that calls `BolehTinggalkanHalaman()` only for the three write pages and returns true for history/other pages. Use it in `BukaMenu` and `OnFormClosing`; denied prompts preserve page, title and menu selection.
+- Migrate `ControlState` to independent controls; assert retail/material qty precision, low-stock display, branch restrictions, grid read-only, history columns/filter, and direct transfer with multi-branch disabled denies and disables actions without running a transfer query.
+- Migrate `DraftGuards`, `ShellSurface`, `MasterJourney`, `CatalogIdentityJourney`, `SaveFlow`, and `InventoryJourney` to typed direct controls. Retain all behavioral assertions for discard/no-discard, role visibility, transfer target identity, post-commit refresh failure, stock and ledger, transfer receipt/cancel, and history. Replace only structural hidden-tab assertions with meaningful direct UC checks.
+- Remove `CurrentInventory` and every active `UcInventaris`, `PilihTab`, `tabControlInventaris`, `tabPage*` assertion/reference from test source. Do not delete behavioral assertions or narrow test journeys.
+- Remove the old UcInventaris registration from the csproj and delete both `.cs` / `.Designer.cs` only after `rg` confirms all active source/test callers have migrated. Preserve unrelated `.resx`/other files unless the project proves them generated or unused and the deletion scope is clear.
 
-**Acceptance:** runner compiles with all four new classes; standalone-page assertions exercise the existing service-backed behavior; `UiChecks.cs` contains no UcInventaris, PilihTab, TabControlInventaris or tabPage references.
+**Acceptance:** one key opens its exact standalone UC; role gates and draft/close guards remain; direct transfer-off path is unavailable without transfer service calls; all inventory UI journeys compile and assert real behavior; no active combined host/reference remains.
 
-## Task 2: Rewire MainForm and Remove the Combined Control
-
-**Files:** `src/OmniPos/Forms/MainForm.cs`; `src/OmniPos/Controls/UcInventaris.cs`; `UcInventaris.Designer.cs`; `OmniPos.csproj`.
-
-- Replace the combined inventory key branch in `BuatHalaman` with a one-key/one-class map: `stok-masuk`→UcStokMasuk, `stok-opname`→UcStokOpname, `stok-transfer`→UcTransferStok, `stok-mutasi`→UcRiwayatMutasi. Call each page's `AturData` before return.
-- Add one small `BolehTinggalkanHalamanAktif()` helper that calls `BolehTinggalkanHalaman()` only for UcStokMasuk, UcStokOpname and UcTransferStok; returns true for history/other pages. Use it in `BukaMenu` and `OnFormClosing` so denied prompts leave the active page, title and selected menu unchanged.
-- Preserve role menu visibility and `enable_multi_branch` filtering in `SusunMenu` exactly.
-- After active references have migrated, remove old class/Designer from `OmniPos.csproj` and delete both old files. No compatibility alias/shim.
-- Search active `src`, `tools`, and docs for `UcInventaris`, `PilihTab`, `tabControlInventaris`, and old TabPage names; only historical proposal text may remain, and proposal stays unedited.
-
-**Acceptance:** one click constructs exactly the mapped standalone UC, active write-page guard prevents data loss on menu and close, and the retired combined class has no active consumer.
-
-## Task 3: Update UI Shell Docs and Local Context
+## Task 2: Update UI Shell Docs and Local Context
 
 **Files:** `docs/03-CONVENTIONS.md`, `04-ARSITEKTUR.md`, `05-UI-SHELL.md`, `08-MOCKUP-HALAMAN.md`; external `ctx/uas.md`.
 
-- Replace the inventory ownership row with four class names while keeping T-22 owner/support unchanged.
-- Replace the architecture/control map and shell table entries with one class per menu. State that the three writable pages expose leave-page guard; history is read-only.
-- Replace `PilihTab`/hidden-strip text with direct shell dispatch and describe transfer-disabled defensive behavior.
-- Update §10 introduction and each mockup caption from UcInventaris to its new control. State that each control owns a branch/status header and no tab strip exists.
-- Update `ctx/uas.md` to record approved design, files changed, decisions, and actual test results only after verification. Do not claim tests/build succeeded before they run.
-- Do not change proposal, generator, task board or issue status.
+- Replace inventory ownership with four class names; T-22 ownership/support stay unchanged.
+- Update the architecture tree, shell menu table, direct dispatch contract, and leave-page guard ownership (three write pages; history read-only). Remove old `PilihTab`/hidden-strip contract.
+- Update §10 mockup intro and screen captions; each page owns its branch/status header and has no tab strip.
+- Add a concise local context history entry only after implementation results are observed; don't mark issue/task completion.
+- Do not modify the proposal, generator, task board, or database.
 
-**Acceptance:** active engineering/UI docs describe the exact four direct UCs; repo `rg` finds no active docs describing UcInventaris as the page host.
+**Acceptance:** active docs accurately describe four standalone UCs; proposal remains untouched.
 
-## Task 4: Final Scoped Verification
+## Task 3: Final Scoped Verification
 
 Run only after all source, tests, shell, docs and removal edits are complete.
 
-- Build app and checks through `tools/inventory-tests/run.ps1` (it builds both projects and creates an isolated temporary MariaDB datadir); do not connect to configured port 3306 or change App.config.
-- Run these existing cases individually so failures remain attributable:
-  - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/inventory-tests/run.ps1 -Group ui -Case control-state-and-low-stock -Port 33540`
+- Build app and checks through `tools/inventory-tests/run.ps1`; it builds both projects and uses an isolated temporary MariaDB datadir. Do not use configured port 3306 or change App.config.
+- Run these cases individually:
+  - `powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/inventory-tests/run.ps1 -Group ui -Case inventory-control-state-and-low-stock -Port 33540`
   - `... -Group ui -Case draft-guard-navigation-close-logout -Port 33541`
   - `... -Group ui -Case shell-dispatch-roles-and-audit-surface -Port 33542`
   - `... -Group ui -Case login-restock-opname-transfer-history-e2e -Port 33543`
   - `... -Group ui -Case save-confirm-before-refresh -Port 33544`
-- Run only named stock/transfer/history service cases if source/call contracts were changed or new failures indicate caller impact; production services are explicitly out of scope.
-- Inspect the UI artifacts generated by the shell case for each role and all four pages; the runner uses DrawToBitmap, not framebuffer evidence. At narrow and normal window widths, verify no clipped primary controls, one transfer content scroller, and horizontal-only mutasi filter scrolling.
-- Confirm the final build and each scoped runner process exit code/output after the final source edit. Do not say “pass” without observed output.
+- Run stock/transfer/history service checks only if source/API changes or a scoped test demonstrates caller impact; service production code is out of scope.
+- Inspect DrawToBitmap artifacts for four pages and roles, at normal/narrow layout. Verify no clipped primary controls, one transfer scroller, and horizontal-only history filter scroll. DrawToBitmap is not framebuffer/printer proof.
+- Confirm actual build/case outputs after the final edit; report only observed outcomes.
 
-**Acceptance:** both projects build without errors, all five scoped UI cases exit 0, visual artifact inspection finds all four pages present and usable, and no production DB/config or unrelated working-tree edit was touched.
+**Acceptance:** both projects build, all five scoped UI cases exit 0, artifacts show four usable pages, and App.config/live database remain untouched.
 
 ## Self-Review
 
-- **Spec coverage:** direct UC ownership, shell routing, typed draft guard, multi-branch transfer denial, unchanged service/ledger behavior, tests, docs and local context are covered by Tasks 1–4.
-- **No extra architecture:** duplicated header controls stay in each page; no host, base, new service, interface or dependency.
-- **No destructive cutover before callers migrate:** removal of UcInventaris occurs only in Task 2 after Task 1 tests are migrated and registered.
-- **Risk controls:** preserve commit-vs-refresh semantics, transfer selection restoration, branch-scoped access, unsaved drafts, scroll behavior, and local App.config.
-- **Known platform limit:** visual proof is generated DrawToBitmap on WinForms; no framebuffer/printer test is claimed.
+- **Spec coverage:** direct UC ownership, shell routing, typed draft guard, transfer feature-gate denial, unchanged service/ledger behavior, docs and context are covered by Tasks 1–3.
+- **No extra architecture:** branch/status headers stay duplicated; no host, base, new service, interface or dependency.
+- **Safe cutover:** tests are migrated and project entries wired before deleting the combined class; no compatibility shim.
+- **Risk controls:** preserve post-commit error handling, transfer selection, branch access, unsaved drafts and scroll behavior.
+- **Known UI evidence limit:** artifacts come from DrawToBitmap; no framebuffer/printer result claimed.
+

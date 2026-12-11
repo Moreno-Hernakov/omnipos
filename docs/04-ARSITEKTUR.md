@@ -20,7 +20,7 @@ Jangan menambah NuGet, library, atau pola arsitektur baru tanpa persetujuan. Lar
 ```text
 src/OmniPos/
 ├── Forms/           # Jendela: LoginForm, MainForm, OnboardingWizardForm
-├── Controls/        # Halaman UserControl: UcBeranda, UcKasir, UcInventaris, ...
+├── Controls/        # Halaman UserControl: UcBeranda, UcKasir, UcStokMasuk, UcStokOpname, UcTransferStok, UcRiwayatMutasi, ...
 ├── Services/        # Logika bisnis: AuthService, PengaturanService, TransactionService, ...
 ├── Repositories/    # Akses database: KoneksiDB, UserRepository, ...
 ├── Models/          # Kelas data: User, PengaturanAplikasi, ...
@@ -65,7 +65,9 @@ Alur satu arah: **UI → Service → Repository → Database**. Jangan melompati
 
 ### 4.3 Memuat Halaman
 
-`MainForm_Load` memuat `app_config` lewat `PengaturanService`, menampilkan identitas, menyusun menu, lalu membuka Beranda. Setiap klik menu membuat `UserControl` baru lewat `BuatHalaman()`, membuang halaman lama, dan memasang halaman baru di `panelKonten`. Detail shell ada di `05-UI-SHELL.md`.
+`MainForm_Load` memuat `app_config` lewat `PengaturanService`, menampilkan identitas, menyusun menu, lalu membuka Beranda. Setiap klik menu membuat `UserControl` baru lewat `BuatHalaman()`, membuang halaman lama, dan memasang halaman baru di `panelKonten`. Dispatch satu kunci satu class: empat menu inventaris langsung membuat `UcStokMasuk`, `UcStokOpname`, `UcTransferStok`, atau `UcRiwayatMutasi` lalu memanggil `AturData`, tanpa host bersama atau tab internal.
+
+Sebelum navigasi, logout, atau tutup jendela, `MainForm.BolehTinggalkanHalamanAktif()` memanggil `BolehTinggalkanHalaman()` hanya pada tiga halaman tulis (`UcStokMasuk`, `UcStokOpname`, `UcTransferStok`); `UcRiwayatMutasi` read-only dan selalu dianggap boleh. Detail shell ada di `05-UI-SHELL.md`.
 
 ## 5. Koneksi Database
 

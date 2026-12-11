@@ -54,7 +54,10 @@ Aturan umum semua halaman:
 | §9.1 | Produk & Kategori | `UcMasterProduk` | T-13 | Rangga | SA, BM |
 | §9.2 | Bahan Baku | `UcBahanBaku` | T-14 | Rangga | SA, BM |
 | §9.3 | Resep & HPP | `UcResepBOM` | T-14 | Rangga | SA, BM |
-| §10 | Inventaris (4 halaman) | `UcInventaris` | T-22 | Moreno | SA, BM |
+| §10.1 | Inventaris: Stok Masuk | `UcStokMasuk` | T-22 | Moreno | SA, BM |
+| §10.2 | Inventaris: Stok Opname | `UcStokOpname` | T-22 | Moreno | SA, BM |
+| §10.3 | Inventaris: Transfer Stok | `UcTransferStok` | T-22 | Moreno | SA, BM |
+| §10.4 | Inventaris: Riwayat Mutasi | `UcRiwayatMutasi` | T-22 | Moreno | SA, BM |
 | §11.1 | Laporan | `UcLaporan` | T-32 | Valencia | SA, BM |
 | §11.2 | Hasil cetak PDF (4 laporan) | `Laporan` (FastReport) | T-31 | Valencia | SA, BM |
 | §11.3 | Dashboard Produk Terlaris | `UcDashboard` | T-33 | Valencia | SA, BM |
@@ -643,19 +646,21 @@ Menu tampil hanya jika `enable_recipe_bom = 1`. Kiri: menu bertipe F&B. Kanan: r
 
 ---
 
-## 10. Inventaris (`UcInventaris`, T-22)
+## 10. Inventaris (T-22)
 
-Satu `UserControl` `UcInventaris` memuat empat halaman internal. Empat menu sidebar memilih halaman yang ditampilkan; tidak ada strip tab tambahan di dalam konten. Shell memilih halaman awal lewat `PilihTab(kunciMenu)` (`05` §3). Halaman Transfer hanya tersedia jika `enable_multi_branch = 1`. Super Admin memilih cabang di pojok kanan atas; Branch Manager terkunci ke cabangnya.
+Empat menu sidebar membuka empat `UserControl` mandiri, bukan satu host dengan halaman internal: `UcStokMasuk` (§10.1), `UcStokOpname` (§10.2), `UcTransferStok` (§10.3), dan `UcRiwayatMutasi` (§10.4). Shell memetakan satu kunci menu langsung ke satu class halaman lewat `BuatHalaman()`, memanggil `AturData(User, PengaturanAplikasi)`, lalu memasangnya di `panelKonten` (`05` §3 dan §5). Tidak ada strip tab maupun kontrol header bersama di dalam konten.
 
-Mutasi karena penjualan, hold, dan void ditulis `TransactionService` (T-20); halaman ini menulis restock, opname, dan transfer lewat `InventoryService`. Semua memakai tabel `stock_movements` yang sama dengan `stok_sebelum` dan `stok_sesudah` (`06` §5.4).
+Setiap halaman memiliki header cabang/status sendiri: pemilih cabang di pojok kanan atas plus label status halaman yang menampilkan cabang aktif atau pesan gagal muat/penolakan. Super Admin memilih cabang; Branch Manager terkunci ke cabangnya. Menu Transfer hanya dibuat jika `enable_multi_branch = 1`; bila `UcTransferStok` tetap dibuka tanpa multi-cabang, halaman menampilkan penolakan akses dan menonaktifkan aksi transfer tanpa memanggil service transfer.
 
-Pemilih Cabang sama di semua halaman; hanya konten untuk menu sidebar yang aktif yang ditampilkan.
+Stok masuk, opname, dan transfer memiliki draft sehingga masing-masing menyediakan `BolehTinggalkanHalaman()`; shell memanggilnya lewat `BolehTinggalkanHalamanAktif()` sebelum navigasi, logout, atau tutup jendela. Riwayat mutasi read-only dan tidak punya guard.
 
-### 10.1 Halaman Stok Masuk
+Mutasi karena penjualan, hold, dan void ditulis `TransactionService` (T-20); ketiga halaman tulis memakai `InventoryService`. Semua memakai tabel `stock_movements` yang sama dengan `stok_sebelum` dan `stok_sesudah` (`06` §5.4).
+
+### 10.1 Halaman Stok Masuk (`UcStokMasuk`)
 
 ```text
-+- UcInventaris - Stok Masuk ----------------------------------------------------------------------+
-| Cabang [ Pusat (HQ)        v]                                                                    |
++- UcStokMasuk - Stok Masuk -----------------------------------------------------------------------+
+| Cabang [ Pusat (HQ)        v]   Status: "Cabang: Pusat (HQ)"                                     |
 +--------------------------------------------------------------------------------------------------+
 | +- Penerimaan barang ----------------------------------------------------------------------+     |
 | | Tipe item       (o) Produk   ( ) Bahan baku                                              |     |
@@ -679,13 +684,13 @@ Pemilih Cabang sama di semua halaman; hanya konten untuk menu sidebar yang aktif
 
 - Qty > 0; retail bulat, bahan maksimal 2 desimal. Item kosong menonaktifkan simpan. Saldo dan ledger restock ditulis dalam satu transaksi.
 - Checkbox **Ubah harga beli** membedakan tidak mengubah harga dengan harga 0. Perubahan harga bahan dan HPP seluruh menu terkait atomik; recalc hanya bila F&B+BOM tersimpan aktif, snapshot nota tetap. Dokumen maksimal 50 dan keterangan maksimal 255 karakter.
-- Sesudah berhasil, input transaksi direset dan riwayat dimuat ulang. Gagal refresh dilaporkan tersimpan dengan peringatan, bukan gagal simpan. Isian inventaris tetap dilindungi konfirmasi navigasi.
+- Sesudah berhasil, input transaksi direset dan riwayat dimuat ulang. Gagal refresh dilaporkan tersimpan dengan peringatan, bukan gagal simpan. `UcStokMasuk.BolehTinggalkanHalaman()` melindungi input yang belum tersimpan.
 
-### 10.2 Halaman Stok Opname
+### 10.2 Halaman Stok Opname (`UcStokOpname`)
 
 ```text
-+- UcInventaris - Stok Opname ---------------------------------------------------------------------+
-| Cabang [ Pusat (HQ)        v]                                                                    |
++- UcStokOpname - Stok Opname ---------------------------------------------------------------------+
+| Cabang [ Pusat (HQ)        v]   Status: "Cabang: Pusat (HQ)"                                     |
 +--------------------------------------------------------------------------------------------------+
 | +- Penyesuaian stok -----------------------------------------------------------------------+     |
 | | Tipe item       (o) Produk   ( ) Bahan baku                                              |     |
@@ -709,14 +714,15 @@ Pemilih Cabang sama di semua halaman; hanya konten untuk menu sidebar yang aktif
 
 - Selisih = fisik - stok sistem, read-only. Fisik retail bulat, bahan maksimal 2 desimal, minimum 0. Alasan wajib bila berselisih; selisih 0 tidak menulis mutasi.
 - Submit membandingkan saldo tampilan dengan saldo terkunci; bila basi, minta muat ulang tanpa menimpa perubahan baru.
+- `UcStokOpname.BolehTinggalkanHalaman()` melindungi isian yang belum disimpan.
 
-### 10.3 Halaman Transfer Stok
+### 10.3 Halaman Transfer Stok (`UcTransferStok`)
 
 Cabang header adalah konteks operasional; asal read-only mengikutinya. Barang tujuan tampil read-only berdasarkan SKU katalog global yang sama, tanpa auto-clone atau pencocokan nama/kode lokal. Branch Manager hanya mendapat metadata tujuan, bukan saldo/riwayatnya. Aturan di `06` §5.4; upgrade identitas002 terpisah dari schema T-22/001.
 
 ```text
-+- UcInventaris - Transfer Stok -------------------------------------------------------------------+
-| Cabang [ Pusat (HQ)        v]                                                                    |
++- UcTransferStok - Transfer Stok -----------------------------------------------------------------+
+| Cabang [ Pusat (HQ)        v]   Status: "Cabang: Pusat (HQ)"                                     |
 +--------------------------------------------------------------------------------------------------+
 | +- Buat transfer --------------------------------------------------------------------------+     |
 | | Dari cabang     Pusat (HQ) (mengikuti header, read-only)                                  |     |
@@ -751,12 +757,13 @@ Cabang header adalah konteks operasional; asal read-only mengikutinya. Barang tu
 - Completed/cancelled terminal; disable tombol tidak menggantikan lock/status bersyarat service. Pembatalan memulihkan stok asal dari mutasi kirim melalui transfer_cancel, tidak memakai void penjualan.
 - Ganti tujuan/cabang dengan draft meminta konfirmasi lalu mengosongkan draft/pratinjau. Cabang sama dan qty melebihi stok ditolak. Bahan memakai identitas global raw_materials, tanpa katalog retail.
 - Daftar masuk/keluar berhalaman100baris; histori final snapshotNULL menampilkan identitas barang belum terverifikasi, tanpa target/identitas rekaan. Master produk memuat pemilih katalog retail dan tombol Kelola Katalog khusus SA.
+- `UcTransferStok.BolehTinggalkanHalaman()` melindungi draft/baris transfer yang belum dikirim. Tanpa `enable_multi_branch`, halaman menolak akses dan menonaktifkan aksi transfer tanpa memanggil service transfer.
 
-### 10.4 Halaman Riwayat Mutasi (kartu stok)
+### 10.4 Halaman Riwayat Mutasi (`UcRiwayatMutasi`, kartu stok)
 
 ```text
-+- UcInventaris - Riwayat Mutasi ------------------------------------------------------------------+
-| Cabang [ Pusat (HQ)        v]                                                                    |
++- UcRiwayatMutasi - Riwayat Mutasi ---------------------------------------------------------------+
+| Cabang [ Pusat (HQ)        v]   Status: "Cabang: Pusat (HQ)"                                     |
 +--------------------------------------------------------------------------------------------------+
 | Tipe [ Semua   v]  Item [ Roti Tawar          v]  Sumber [ Semua     v]                          |
 | Dari [ 01/11/2026  v]  Sampai [ 20/11/2026  v]  [[ Tampilkan ]]                                  |
@@ -773,7 +780,7 @@ Cabang header adalah konteks operasional; asal read-only mengikutinya. Barang tu
 +--------------------------------------------------------------------------------------------------+
 ```
 
-- Read-only. Filter Item bergantung pada Tipe; pilihan `Semua` menampilkan semua item.
+- Read-only dan tanpa guard draft; `UcRiwayatMutasi` tidak punya `BolehTinggalkanHalaman()`. Filter Item bergantung pada Tipe; pilihan `Semua` menampilkan semua item.
 - Sumber: `sale`, `restock`, `opname`, `transfer_in`, `transfer_out`, `void`, `transfer_cancel`. Riwayat memakai halaman 100 baris, grid terbaru masuk/opname masing-masing 50 baris.
 - Kolom mengikuti laporan mutasi `06` §9.2; satuan retail pcs dan bahan satuan master. Tidak ada saldo akhir global banyak item; peringatan menipis hanya bahan stok <= minimum. Item nonaktif dan ledger tanpa master tetap terlihat dengan penanda identitas.
 
