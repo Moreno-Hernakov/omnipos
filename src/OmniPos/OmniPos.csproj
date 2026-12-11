@@ -212,11 +212,29 @@
     <Compile Include="Repositories\InventoryRepository.cs" />
     <Compile Include="Repositories\TransferStokRepository.cs" />
     <Compile Include="Services\InventoryService.cs" />
-    <Compile Include="Controls\UcInventaris.cs">
+    <Compile Include="Controls\UcStokMasuk.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="Controls\UcInventaris.Designer.cs">
-      <DependentUpon>UcInventaris.cs</DependentUpon>
+    <Compile Include="Controls\UcStokMasuk.Designer.cs">
+      <DependentUpon>UcStokMasuk.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcStokOpname.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcStokOpname.Designer.cs">
+      <DependentUpon>UcStokOpname.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcTransferStok.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcTransferStok.Designer.cs">
+      <DependentUpon>UcTransferStok.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcRiwayatMutasi.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcRiwayatMutasi.Designer.cs">
+      <DependentUpon>UcRiwayatMutasi.cs</DependentUpon>
     </Compile>
     <Compile Include="Repositories\OnboardingRepository.cs" />
     <Compile Include="Repositories\CabangRepository.cs" />

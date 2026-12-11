@@ -15,85 +15,218 @@ namespace InventoryChecks
         public static void ControlState()
         {
             User bm = Api.Bm1();
-            using (Form host = Host())
-            using (UcInventaris ui = new UcInventaris())
             using (DialogPlan dialogs = new DialogPlan())
             {
-                host.Controls.Add(ui);
-                host.Show();
-                ui.AturData(bm, Api.Mode(bm.BranchId));
-                ui.PilihTab("stok-masuk");
-                TabControl tabs = Ui.Wajib<TabControl>(ui, "tabControlInventaris");
-                Rectangle header = tabs.GetTabRect(0);
-                Check.Benar(header.Width <= 1 && header.Height <= 1,
-                    "strip tab inventaris tersembunyi dari navigasi menu");
-                SelectItem(Ui.Wajib<ComboBox>(ui, "comboBoxItemMasuk"), 1);
-                Check.Sama(0, Ui.Wajib<NumericUpDown>(ui, "numericUpDownQtyMasuk").DecimalPlaces,
-                    "qty retail tanpa pecahan");
-                Check.Benar(!Ui.Wajib<Label>(ui, "labelStokMasuk").Text.EndsWith(" — Menipis", StringComparison.Ordinal) &&
-                    !Ui.Wajib<Label>(ui, "labelStokMasuk").Text.EndsWith(" — OK", StringComparison.Ordinal),
-                    "stok retail tidak menampilkan suffix kondisi bahan");
+                using (Form host = Host())
+                using (UcStokMasuk masuk = new UcStokMasuk())
+                {
+                    host.Controls.Add(masuk);
+                    masuk.Dock = DockStyle.Fill;
+                    host.Show();
+                    masuk.AturData(bm, Api.Mode(bm.BranchId));
+                    Check.Benar(!masuk.Controls.OfType<TabControl>().Any(),
+                        "stok masuk mandiri tanpa strip tab");
+                    SelectItem(Ui.Wajib<ComboBox>(masuk, "comboBoxItemMasuk"), 1);
+                    Check.Sama(0, Ui.Wajib<NumericUpDown>(masuk, "numericUpDownQtyMasuk").DecimalPlaces,
+                        "qty retail tanpa pecahan");
+                    Check.Benar(!Ui.Wajib<Label>(masuk, "labelStokMasuk").Text.EndsWith(" — Menipis", StringComparison.Ordinal) &&
+                        !Ui.Wajib<Label>(masuk, "labelStokMasuk").Text.EndsWith(" — OK", StringComparison.Ordinal),
+                        "stok retail tidak menampilkan suffix kondisi bahan");
 
-                Ui.Wajib<RadioButton>(ui, "radioButtonBahanMasuk").Checked = true;
-                SelectItem(Ui.Wajib<ComboBox>(ui, "comboBoxItemMasuk"), 1);
-                Check.Sama(2, Ui.Wajib<NumericUpDown>(ui, "numericUpDownQtyMasuk").DecimalPlaces,
-                    "qty bahan memakai dua desimal");
-                Check.Benar(Ui.Wajib<Label>(ui, "labelStokMasuk").Text.EndsWith(" — Menipis", StringComparison.Ordinal),
-                    "stok bahan di bawah minimum berlabel Menipis");
-                NumericUpDown harga = Ui.Wajib<NumericUpDown>(ui, "numericUpDownHargaMasuk");
-                Check.Sama(2, harga.DecimalPlaces, "harga bahan memakai dua desimal");
-                Check.Benar(!harga.Enabled, "harga bahan nonaktif tanpa checkbox");
-                Ui.Wajib<CheckBox>(ui, "checkBoxUbahHarga").Checked = true;
-                Check.Benar(harga.Enabled, "harga bahan aktif setelah checkbox");
+                    Ui.Wajib<RadioButton>(masuk, "radioButtonBahanMasuk").Checked = true;
+                    Ui.Pump(50);
+                    SelectItem(Ui.Wajib<ComboBox>(masuk, "comboBoxItemMasuk"), 1);
+                    Check.Sama(2, Ui.Wajib<NumericUpDown>(masuk, "numericUpDownQtyMasuk").DecimalPlaces,
+                        "qty bahan memakai dua desimal");
+                    Check.Benar(Ui.Wajib<Label>(masuk, "labelStokMasuk").Text.EndsWith(" — Menipis", StringComparison.Ordinal),
+                        "stok bahan di bawah minimum berlabel Menipis");
+                    NumericUpDown harga = Ui.Wajib<NumericUpDown>(masuk, "numericUpDownHargaMasuk");
+                    Check.Sama(2, harga.DecimalPlaces, "harga bahan memakai dua desimal");
+                    Check.Benar(!harga.Enabled, "harga bahan nonaktif tanpa checkbox");
+                    Ui.Wajib<CheckBox>(masuk, "checkBoxUbahHarga").Checked = true;
+                    Check.Benar(harga.Enabled, "harga bahan aktif setelah checkbox");
 
-                ui.PilihTab("stok-opname");
-                Ui.Wajib<RadioButton>(ui, "radioButtonBahanOpname").Checked = true;
-                SelectItem(Ui.Wajib<ComboBox>(ui, "comboBoxItemOpname"), 1);
-                Check.Benar(Ui.Wajib<Label>(ui, "labelStokSistemOpname").Text.EndsWith(" — Menipis", StringComparison.Ordinal),
-                    "stok sistem bahan opname menampilkan kondisi menipis");
+                    Grid(masuk, "dataGridViewMasukTerbaru");
 
-                ui.PilihTab("stok-transfer");
-                Ui.Wajib<RadioButton>(ui, "radioButtonBahanTransfer").Checked = true;
-                SelectItem(Ui.Wajib<ComboBox>(ui, "comboBoxItemTransfer"), 1);
-                Check.Benar(Ui.Wajib<Label>(ui, "labelStokAsalTransfer").Text.EndsWith(" — Menipis", StringComparison.Ordinal),
-                    "stok bahan asal transfer menampilkan kondisi menipis");
+                    List<ItemInventaris> bmItems = Ui.Wajib<ComboBox>(masuk, "comboBoxItemMasuk").DataSource as List<ItemInventaris>;
+                    Check.Benar(bmItems != null && bmItems.All(x => x.CabangId == 1),
+                        "pilihan barang BM hanya cabangnya sendiri");
+                    ComboBox cabang = Ui.Wajib<ComboBox>(masuk, "comboBoxCabang");
+                    Check.Sama(1, cabang.Items.Count, "BM hanya mendapat satu pilihan cabang");
+                    Check.Benar(!cabang.Enabled, "pemilih cabang tunggal dinonaktifkan");
+                }
 
-                Grid(ui, "dataGridViewMasukTerbaru");
-                Grid(ui, "dataGridViewOpnameTerbaru");
-                Grid(ui, "dataGridViewDraft");
-                Grid(ui, "dataGridViewTransfer");
-                Grid(ui, "dataGridViewDetailTransfer");
-                Grid(ui, "dataGridViewMutasi");
+                using (Form host = Host())
+                using (UcStokOpname opname = new UcStokOpname())
+                {
+                    host.Controls.Add(opname);
+                    opname.Dock = DockStyle.Fill;
+                    host.Show();
+                    opname.AturData(bm, Api.Mode(bm.BranchId));
+                    Ui.Wajib<RadioButton>(opname, "radioButtonBahanOpname").Checked = true;
+                    Ui.Pump(50);
+                    SelectItem(Ui.Wajib<ComboBox>(opname, "comboBoxItemOpname"), 1);
+                    Check.Benar(Ui.Wajib<Label>(opname, "labelStokSistemOpname").Text.EndsWith(" — Menipis", StringComparison.Ordinal),
+                        "stok sistem bahan opname menampilkan kondisi menipis");
+                    Check.Sama(2, Ui.Wajib<NumericUpDown>(opname, "numericUpDownFisikOpname").DecimalPlaces,
+                        "fisik bahan memakai dua desimal");
+                    Grid(opname, "dataGridViewOpnameTerbaru");
+                }
 
-                List<ItemInventaris> bmItems = Ui.Wajib<ComboBox>(ui, "comboBoxItemMasuk").DataSource as List<ItemInventaris>;
-                Check.Benar(bmItems != null && bmItems.All(x => x.CabangId == 1),
-                    "pilihan barang BM hanya cabangnya sendiri");
-                ComboBox cabang = Ui.Wajib<ComboBox>(ui, "comboBoxCabang");
-                Check.Sama(1, cabang.Items.Count, "BM hanya mendapat satu pilihan cabang");
-                Check.Benar(!cabang.Enabled, "pemilih cabang tunggal dinonaktifkan");
-                Check.Sama(0, dialogs.TidakDikenal.Count, "tidak ada modal tak diharapkan sebelum mode tunggal");
+                using (Form host = Host())
+                using (UcTransferStok transfer = new UcTransferStok())
+                {
+                    host.Controls.Add(transfer);
+                    transfer.Dock = DockStyle.Fill;
+                    host.Show();
+                    transfer.AturData(bm, Api.Mode(bm.BranchId));
+                    Ui.Wajib<RadioButton>(transfer, "radioButtonBahanTransfer").Checked = true;
+                    Ui.Pump(50);
+                    SelectItem(Ui.Wajib<ComboBox>(transfer, "comboBoxItemTransfer"), 1);
+                    Check.Benar(Ui.Wajib<Label>(transfer, "labelStokAsalTransfer").Text.EndsWith(" — Menipis", StringComparison.Ordinal),
+                        "stok bahan asal transfer menampilkan kondisi menipis");
+                    Check.Sama(2, Ui.Wajib<NumericUpDown>(transfer, "numericUpDownQtyTransfer").DecimalPlaces,
+                        "qty bahan transfer memakai dua desimal");
+                    Grid(transfer, "dataGridViewDraft");
+                    Grid(transfer, "dataGridViewTransfer");
+                    Grid(transfer, "dataGridViewDetailTransfer");
+                }
 
+                using (Form host = Host())
+                using (UcRiwayatMutasi riwayat = new UcRiwayatMutasi())
+                {
+                    host.Controls.Add(riwayat);
+                    riwayat.Dock = DockStyle.Fill;
+                    host.Show();
+                    host.Size = new Size(1100, 700);
+                    Ui.Pump(50);
+                    riwayat.AturData(bm, Api.Mode(bm.BranchId));
+                    Ui.Pump(50);
+                    Grid(riwayat, "dataGridViewMutasi");
+                    DataGridView grid = Ui.Wajib<DataGridView>(riwayat, "dataGridViewMutasi");
+                    string[] kolomAudit =
+                    {
+                        "kolomMutasiWaktu", "kolomMutasiDokumen", "kolomMutasiItem", "kolomMutasiTipe",
+                        "kolomMutasiSatuan", "kolomMutasiMasuk", "kolomMutasiKeluar", "kolomMutasiSaldo",
+                        "kolomMutasiSumber", "kolomMutasiKeterangan", "kolomMutasiUser"
+                    };
+                    foreach (string kolom in kolomAudit)
+                    {
+                        Check.Benar(grid.Columns.Contains(kolom), "kolom audit " + kolom + " ada");
+                        Check.Benar(grid.Columns[kolom].Visible, "kolom audit " + kolom + " terlihat");
+                    }
+                    Check.Sama(kolomAudit.Length, grid.Columns.Count, "riwayat memuat tepat seluruh kolom audit");
+                    Check.Sama(3, Ui.Wajib<ComboBox>(riwayat, "comboBoxTipeMutasi").Items.Count,
+                        "filter tipe mutasi memuat semua/produk/bahan");
+                    Check.Sama(8, Ui.Wajib<ComboBox>(riwayat, "comboBoxSumberMutasi").Items.Count,
+                        "filter sumber mutasi memuat seluruh sumber ledger");
+                    Check.Benar(!Ui.Wajib<ComboBox>(riwayat, "comboBoxItemMutasi").Enabled,
+                        "filter item menunggu tipe dipilih");
+                    Panel filter = Ui.Wajib<Panel>(riwayat, "panelFilterMutasi");
+                    Check.Benar(filter.AutoScroll, "strip filter mutasi dapat menggulir mendatar");
+                    Check.Benar(!filter.VerticalScroll.Visible,
+                        "strip filter mutasi hanya butuh bar horizontal pada 1100x700");
+                }
+
+                // Transfer langsung tanpa multi-cabang: tolak, nonaktifkan aksi, tanpa query transfer.
                 PengaturanAplikasi single = Api.Mode(bm.BranchId);
                 single.EnableMultiBranch = false;
-                using (UcInventaris singleUi = new UcInventaris())
+                using (UcTransferStok singleUi = new UcTransferStok())
                 {
                     Form singleHost = Host();
                     try
                     {
                         singleHost.Controls.Add(singleUi);
+                        singleUi.Dock = DockStyle.Fill;
                         singleHost.Show();
-                        singleUi.AturData(bm, single);
                         dialogs.HarapOk("Akses Ditolak");
-                        singleUi.PilihTab("stok-transfer");
-                        Ui.Pump(100);
-                        TabControl singleTabs = Ui.Wajib<TabControl>(singleUi, "tabControlInventaris");
-                        TabPage transferPage = Ui.Find<TabPage>(singleUi, "tabPageTransfer");
-                        Check.Benar(transferPage == null || !singleTabs.TabPages.Contains(transferPage),
-                            "tab transfer dihapus saat multi-cabang off");
-                        Check.Benar(dialogs.SemuaTerpakai(), "navigasi transfer single branch menampilkan akses ditolak");
+                        RevokeTransferSelect(false);
+                        try
+                        {
+                            singleUi.AturData(bm, single);
+                        }
+                        finally
+                        {
+                            RevokeTransferSelect(true);
+                        }
+                        Check.Benar(dialogs.SemuaTerpakai(),
+                            "navigasi transfer single branch menampilkan akses ditolak");
+                        Check.Mengandung(Ui.Wajib<Label>(singleUi, "labelStatusAtas").Text, "multi-cabang",
+                            "alasan penolakan transfer single branch tampil di header");
+                        ComboBox cabangHeader = Ui.Wajib<ComboBox>(singleUi, "comboBoxCabang");
+                        Check.Sama(1, cabangHeader.Items.Count,
+                            "header cabang tetap dimuat dari AturData saat transfer ditolak");
+                        Check.Benar(!cabangHeader.Enabled, "pemilih cabang nonaktif saat transfer ditolak");
+                        foreach (string tombol in new[]
+                        {
+                            "buttonTambahTransfer", "buttonHapusBarisTransfer", "buttonKirimTransfer",
+                            "buttonTerimaTransfer", "buttonBatalkanTransfer", "buttonMuatUlangTransfer",
+                            "buttonSebelumnyaTransfer", "buttonBerikutnyaTransfer"
+                        })
+                        {
+                            Check.Benar(!Ui.Wajib<Button>(singleUi, tombol).Enabled,
+                                tombol + " nonaktif saat multi-cabang off");
+                        }
+                        Ui.Klik(Ui.Wajib<Button>(singleUi, "buttonKirimTransfer"));
+                        Ui.Pump(50);
+                        Check.Sama(0, Db.Jumlah("SELECT COUNT(*) FROM stock_transfers"),
+                            "tidak ada transfer dibuat tanpa multi-cabang");
+                        lock (dialogs.TidakDikenal)
+                            Check.Sama(0, dialogs.TidakDikenal.Count,
+                                "tanpa query transfer/gagal saat multi-cabang off");
                     }
-                    finally { singleHost.Dispose(); }
+                    finally
+                    {
+                        singleHost.Dispose();
+                    }
                 }
+
+                lock (dialogs.TidakDikenal)
+                    Check.Sama(0, dialogs.TidakDikenal.Count, "tidak ada modal tak diharapkan pada control state");
+            }
+        }
+
+        public static void StandaloneDispatch()
+        {
+            using (DialogPlan dialogs = new DialogPlan())
+            using (MainForm form = new MainForm())
+            {
+                form.Pengguna = Api.Admin();
+                form.Show();
+                form.Size = new Size(1100, 700);
+                Ui.Pump(150);
+                string[] keys = { "stok-masuk", "stok-opname", "stok-transfer", "stok-mutasi" };
+                string[] judul = { "Stok Masuk", "Stok Opname", "Transfer Stok", "Riwayat Mutasi" };
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    Button menu = Ui.MenuButton(form, keys[i]);
+                    Check.Benar(menu != null, "menu " + keys[i] + " tersedia untuk super admin");
+                    Ui.Klik(menu);
+                    Ui.Pump(200);
+                    Panel konten = Ui.Wajib<Panel>(form, "panelKonten");
+                    Check.Sama(1, konten.Controls.Count, "tepat satu halaman aktif untuk " + keys[i]);
+                    Control halaman = konten.Controls[0];
+                    bool tipeBenar = i == 0 ? halaman is UcStokMasuk
+                        : i == 1 ? halaman is UcStokOpname
+                        : i == 2 ? halaman is UcTransferStok
+                        : halaman is UcRiwayatMutasi;
+                    Check.Benar(tipeBenar, keys[i] + " membuka UC mandiri, bukan " + halaman.GetType().Name);
+                    Check.Sama(judul[i], Ui.Wajib<Label>(form, "labelJudulHalaman").Text,
+                        "judul shell untuk " + keys[i]);
+                    Check.Benar(!halaman.Controls.OfType<TabControl>().Any(),
+                        keys[i] + " tidak memakai strip tab internal");
+                    Check.Benar(Ui.Wajib<ComboBox>(halaman, "comboBoxCabang").Items.Count > 0,
+                        keys[i] + " memuat header cabang dari AturData");
+                    Check.Benar(menu.BackColor == OmniPos.Tema.Primer, "menu aktif " + keys[i]);
+                    Ui.SimpanGambar(form, Path.Combine(Ctx.ArtifactDir, "standalone-" + keys[i] + ".png"));
+                }
+
+                // Riwayat mutasi read-only: meninggalkannya tidak boleh memunculkan guard draft.
+                Ui.Klik(Ui.MenuButton(form, "beranda"));
+                Ui.Pump(150);
+                Check.Benar(dialogs.SemuaTerpakai(), "riwayat mutasi read-only tidak meminta konfirmasi draft");
+                lock (dialogs.TidakDikenal)
+                    Check.Sama(0, dialogs.TidakDikenal.Count, "tanpa dialog tak diharapkan saat dispatch");
             }
         }
 
@@ -109,17 +242,22 @@ namespace InventoryChecks
                 Check.Benar(menu != null, "menu stok masuk ada untuk BM");
                 Ui.Klik(menu);
                 Ui.Pump(150);
-                UcInventaris inv = CurrentInventory(form);
-                Check.Benar(inv != null, "MainForm menampilkan UcInventaris");
-                SelectItem(Ui.Wajib<ComboBox>(inv, "comboBoxItemMasuk"), 1);
-                Ui.Wajib<TextBox>(inv, "textBoxDokumenMasuk").Text = "DRAFT-UI";
+                UcStokMasuk masuk = CurrentPage<UcStokMasuk>(form);
+                Check.Benar(masuk != null, "MainForm menampilkan UcStokMasuk");
+                SelectItem(Ui.Wajib<ComboBox>(masuk, "comboBoxItemMasuk"), 1);
+                Ui.Wajib<TextBox>(masuk, "textBoxDokumenMasuk").Text = "DRAFT-UI";
                 dialogs.HarapTidak("Perubahan Belum Disimpan");
                 Ui.Klik(Ui.MenuButton(form, "stok-mutasi"));
                 Ui.Pump(100);
                 Check.Sama("Stok Masuk", Ui.Wajib<Label>(form, "labelJudulHalaman").Text,
                     "jawaban Tidak menjaga halaman aktif");
-                Check.Sama("DRAFT-UI", Ui.Wajib<TextBox>(inv, "textBoxDokumenMasuk").Text,
+                Check.Sama("DRAFT-UI", Ui.Wajib<TextBox>(masuk, "textBoxDokumenMasuk").Text,
                     "jawaban Tidak mempertahankan draft");
+                Check.Benar(ReferenceEquals(masuk, CurrentPage<UcStokMasuk>(form)),
+                    "jawaban Tidak mempertahankan instance halaman stok masuk");
+                Check.Benar(menu.BackColor == OmniPos.Tema.Primer, "menu stok masuk tetap terpilih");
+                Check.Benar(Ui.MenuButton(form, "stok-mutasi").BackColor != OmniPos.Tema.Primer,
+                    "menu tujuan tidak terpilih saat navigasi ditolak");
 
                 dialogs.HarapYa("Konfirmasi Keluar");
                 dialogs.HarapTidak("Perubahan Belum Disimpan");
@@ -137,19 +275,78 @@ namespace InventoryChecks
                 Check.Benar(!form.Visible, "jawaban Ya menutup shell");
                 Check.Benar(dialogs.SemuaTerpakai(), "dialog penutupan dengan draft tertangani");
             }
+
+            // Guard opname: isian selisih yang belum disimpan juga menahan navigasi.
+            using (DialogPlan dialogs = new DialogPlan())
+            using (MainForm form = new MainForm())
+            {
+                form.Pengguna = Api.Admin();
+                form.Show();
+                Ui.Pump(150);
+                Ui.Klik(Ui.MenuButton(form, "stok-opname"));
+                Ui.Pump(150);
+                UcStokOpname opname = CurrentPage<UcStokOpname>(form);
+                Check.Benar(opname != null, "menu opname membuka UcStokOpname");
+                Ui.Wajib<TextBox>(opname, "textBoxKeteranganOpname").Text = "OPNAME-DRAFT";
+                dialogs.HarapTidak("Perubahan Belum Disimpan");
+                Ui.Klik(Ui.MenuButton(form, "stok-mutasi"));
+                Ui.Pump(100);
+                Check.Sama("Stok Opname", Ui.Wajib<Label>(form, "labelJudulHalaman").Text,
+                    "guard opname menjaga judul halaman");
+                Check.Sama("OPNAME-DRAFT", Ui.Wajib<TextBox>(opname, "textBoxKeteranganOpname").Text,
+                    "guard opname mempertahankan isian");
+                dialogs.HarapYa("Perubahan Belum Disimpan");
+                form.Close();
+                Ui.Pump(100);
+                Check.Benar(!form.Visible, "opname ditutup setelah konfirmasi Ya");
+                Check.Benar(dialogs.SemuaTerpakai(), "dialog guard opname tertangani");
+            }
+
+            // Guard transfer: draft yang belum dikirim menahan navigasi dan tetap utuh.
+            using (DialogPlan dialogs = new DialogPlan())
+            using (MainForm form = new MainForm())
+            {
+                form.Pengguna = Api.Admin();
+                form.Show();
+                form.Size = new Size(1100, 700);
+                Ui.Pump(150);
+                Ui.Klik(Ui.MenuButton(form, "stok-transfer"));
+                Ui.Pump(200);
+                UcTransferStok transfer = CurrentPage<UcTransferStok>(form);
+                Check.Benar(transfer != null, "menu transfer membuka UcTransferStok");
+                Ui.Wajib<ComboBox>(transfer, "comboBoxTujuanTransfer").SelectedValue = 2;
+                SelectItem(Ui.Wajib<ComboBox>(transfer, "comboBoxItemTransfer"), 1);
+                Ui.Wajib<NumericUpDown>(transfer, "numericUpDownQtyTransfer").Value = 1m;
+                Ui.Klik(Ui.Wajib<Button>(transfer, "buttonTambahTransfer"));
+                DataGridView draftGrid = Ui.Wajib<DataGridView>(transfer, "dataGridViewDraft");
+                Check.Sama(1, draftGrid.Rows.Count, "draft transfer tercatat sebelum navigasi");
+                dialogs.HarapTidak("Perubahan Belum Disimpan");
+                Ui.Klik(Ui.MenuButton(form, "stok-mutasi"));
+                Ui.Pump(100);
+                Check.Sama("Transfer Stok", Ui.Wajib<Label>(form, "labelJudulHalaman").Text,
+                    "guard transfer menjaga judul halaman");
+                Check.Sama(1, draftGrid.Rows.Count, "guard transfer mempertahankan draft");
+                Check.Benar(ReferenceEquals(transfer, CurrentPage<UcTransferStok>(form)),
+                    "guard transfer mempertahankan instance halaman");
+                dialogs.HarapYa("Perubahan Belum Disimpan");
+                form.Close();
+                Ui.Pump(100);
+                Check.Benar(!form.Visible, "transfer ditutup setelah konfirmasi Ya");
+                Check.Benar(dialogs.SemuaTerpakai(), "dialog guard transfer tertangani");
+            }
         }
 
         public static void SaveFlow()
         {
             User bm = Api.Bm1();
             using (Form host = Host())
-            using (UcInventaris ui = new UcInventaris())
+            using (UcStokMasuk ui = new UcStokMasuk())
             using (DialogPlan dialogs = new DialogPlan())
             {
                 host.Controls.Add(ui);
+                ui.Dock = DockStyle.Fill;
                 host.Show();
                 ui.AturData(bm, Api.Mode(bm.BranchId));
-                ui.PilihTab("stok-masuk");
                 SelectItem(Ui.Wajib<ComboBox>(ui, "comboBoxItemMasuk"), 1);
                 Ui.Wajib<NumericUpDown>(ui, "numericUpDownQtyMasuk").Value = 2m;
                 Ui.Wajib<TextBox>(ui, "textBoxDokumenMasuk").Text = "UJI-UI-REFRESH";
@@ -223,31 +420,37 @@ namespace InventoryChecks
                 foreach(string key in keys)
                 {
                     Ui.Klik(Ui.MenuButton(form,key));
-                    Ui.Pump(100);
-                    UcInventaris inv=CurrentInventory(form);
-                    Check.Benar(inv!=null,"dispatch inventaris "+key);
-                    string expected=key=="stok-masuk"?"tabPageMasuk":key=="stok-opname"?"tabPageOpname":key=="stok-transfer"?"tabPageTransfer":"tabPageMutasi";
-                    Check.Sama(expected,Ui.Wajib<TabControl>(inv,"tabControlInventaris").SelectedTab.Name,"tab awal sidebar");
+                    Ui.Pump(150);
+                    Panel konten=Ui.Wajib<Panel>(form,"panelKonten");
+                    Check.Sama(1,konten.Controls.Count,"satu halaman inventaris aktif "+key);
+                    Control page=konten.Controls[0];
+                    bool tipeBenar=key=="stok-masuk"?page is UcStokMasuk
+                        :key=="stok-opname"?page is UcStokOpname
+                        :key=="stok-transfer"?page is UcTransferStok
+                        :page is UcRiwayatMutasi;
+                    Check.Benar(tipeBenar,"dispatch inventaris "+key+" ke UC mandiri");
                     if(key=="stok-transfer")
                     {
-                        Panel content=Ui.Wajib<Panel>(inv,"panelTransferIsi");
-                        TabPage page=Ui.Wajib<TabControl>(inv,"tabControlInventaris").SelectedTab;
+                        Panel content=Ui.Wajib<Panel>(page,"panelTransferIsi");
+                        Panel badan=Ui.Wajib<Panel>(page,"panelIsiTransfer");
                         Check.Benar(content.AutoScroll,"konten transfer dapat discroll pada1100x700");
-                        Check.Benar(!page.AutoScroll,"tab transfer tidak ikut scroll (hindari dua bar vertikal)");
-                        Check.Benar(content.Dock==DockStyle.Fill,"panel transfer mengisi tab");
+                        Check.Benar(!badan.AutoScroll,"badan transfer tidak ikut scroll (hindari dua bar vertikal)");
+                        Check.Benar(content.Dock==DockStyle.Fill,"panel transfer mengisi badan halaman");
                         content.AutoScrollPosition=new Point(1000,1000);
                     }
                     if(key=="stok-mutasi")
                     {
-                        DataGridView grid=Ui.Wajib<DataGridView>(inv,"dataGridViewMutasi");
+                        DataGridView grid=Ui.Wajib<DataGridView>(page,"dataGridViewMutasi");
                         foreach(DataGridViewColumn column in grid.Columns) Check.Benar(column.Visible,"kolom audit terlihat "+column.Name);
-                        Panel filter=Ui.Wajib<Panel>(inv,"panelFilterMutasi");
+                        Panel filter=Ui.Wajib<Panel>(page,"panelFilterMutasi");
                         Check.Benar(!filter.VerticalScroll.Visible,"strip filter mutasi hanya butuh bar horizontal pada1100x700");
                     }
                     Ui.SimpanGambar(form,Path.Combine(Ctx.ArtifactDir,"shell-"+actor.Role+"-"+key+".png"));
                 }
-                UcInventaris active=CurrentInventory(form);
-                active.PilihTab("stok-masuk");
+                Ui.Klik(Ui.MenuButton(form,"stok-masuk"));
+                Ui.Pump(100);
+                UcStokMasuk active=CurrentPage<UcStokMasuk>(form);
+                Check.Benar(active!=null,"halaman stok masuk aktif sebelum close");
                 Ui.Wajib<TextBox>(active,"textBoxDokumenMasuk").Text="CLOSE-NO";
                 dialogs.HarapTidak("Perubahan Belum Disimpan");
                 form.Close();
@@ -326,8 +529,11 @@ namespace InventoryChecks
                     Ui.SimpanGambar(form,Path.Combine(Ctx.ArtifactDir,"master-"+actor.Role+"-"+key+".png"));
                 }
                 Ui.Klik(Ui.MenuButton(form,"stok-masuk"));
-                UcInventaris inventory=CurrentInventory(form);
+                Ui.Pump(50);
+                UcStokMasuk inventory=CurrentPage<UcStokMasuk>(form);
+                Check.Benar(inventory!=null,"restock mandiri aktif setelah master journey");
                 Ui.Wajib<RadioButton>(inventory,"radioButtonBahanMasuk").Checked=true;
+                Ui.Pump(50);
                 SelectItem(Ui.Wajib<ComboBox>(inventory,"comboBoxItemMasuk"),1);
                 Ui.Wajib<NumericUpDown>(inventory,"numericUpDownQtyMasuk").Value=1m;
                 Ui.Wajib<CheckBox>(inventory,"checkBoxUbahHarga").Checked=true;
@@ -387,9 +593,9 @@ namespace InventoryChecks
             }
             Db.Exec("UPDATE products SET catalog_product_id=NULL WHERE branch_id=3 AND catalog_product_id=102");
             using(Form host=Host())
-            using(UcInventaris page=new UcInventaris())
+            using(UcTransferStok page=new UcTransferStok())
             {
-                host.Controls.Add(page);page.Dock=DockStyle.Fill;host.Show();page.AturData(Api.Bm1(),Api.Mode(1));page.PilihTab("stok-transfer");
+                host.Controls.Add(page);page.Dock=DockStyle.Fill;host.Show();page.AturData(Api.Bm1(),Api.Mode(1));
                 Ui.Wajib<ComboBox>(page,"comboBoxTujuanTransfer").SelectedValue=3;
                 SelectItem(Ui.Wajib<ComboBox>(page,"comboBoxItemTransfer"),2);
                 Check.Benar(!Ui.Wajib<Button>(page,"buttonTambahTransfer").Enabled,"no target blocks adding draft");
@@ -466,27 +672,33 @@ namespace InventoryChecks
                 form.Show();
                 Ui.Pump(100);
                 Ui.Klik(Ui.MenuButton(form, "stok-masuk"));
-                UcInventaris inv = CurrentInventory(form);
-                SelectItem(Ui.Wajib<ComboBox>(inv, "comboBoxItemMasuk"), 1);
-                Ui.Wajib<NumericUpDown>(inv, "numericUpDownQtyMasuk").Value = 3m;
-                Ui.Wajib<TextBox>(inv, "textBoxDokumenMasuk").Text = "E2E-UI-MASUK";
+                Ui.Pump(100);
+                UcStokMasuk masuk = CurrentPage<UcStokMasuk>(form);
+                Check.Benar(masuk != null, "menu stok masuk membuka UC mandiri");
+                SelectItem(Ui.Wajib<ComboBox>(masuk, "comboBoxItemMasuk"), 1);
+                Ui.Wajib<NumericUpDown>(masuk, "numericUpDownQtyMasuk").Value = 3m;
+                Ui.Wajib<TextBox>(masuk, "textBoxDokumenMasuk").Text = "E2E-UI-MASUK";
                 dialogs.HarapOk("Stok Masuk");
-                Ui.Klik(Ui.Wajib<Button>(inv, "buttonSimpanMasuk"));
+                Ui.Klik(Ui.Wajib<Button>(masuk, "buttonSimpanMasuk"));
                 Check.Sama(13m, Db.SaldoProduk(1), "UI restock menambah stok 10 menjadi 13");
                 Check.Sama(1, Db.JumlahLedger("restock", 1, "product", 1), "UI restock menulis ledger sekali");
 
                 Ui.Klik(Ui.MenuButton(form, "stok-opname"));
-                inv = CurrentInventory(form);
-                SelectItem(Ui.Wajib<ComboBox>(inv, "comboBoxItemOpname"), 1);
-                Ui.Wajib<NumericUpDown>(inv, "numericUpDownFisikOpname").Value = 12m;
-                Ui.Wajib<TextBox>(inv, "textBoxKeteranganOpname").Text = "E2E selisih hitung fisik";
+                Ui.Pump(100);
+                UcStokOpname opname = CurrentPage<UcStokOpname>(form);
+                Check.Benar(opname != null, "menu stok opname membuka UC mandiri");
+                SelectItem(Ui.Wajib<ComboBox>(opname, "comboBoxItemOpname"), 1);
+                Ui.Wajib<NumericUpDown>(opname, "numericUpDownFisikOpname").Value = 12m;
+                Ui.Wajib<TextBox>(opname, "textBoxKeteranganOpname").Text = "E2E selisih hitung fisik";
                 dialogs.HarapOk("Stok Opname");
-                Ui.Klik(Ui.Wajib<Button>(inv, "buttonSimpanOpname"));
+                Ui.Klik(Ui.Wajib<Button>(opname, "buttonSimpanOpname"));
                 Check.Sama(12m, Db.SaldoProduk(1), "UI opname mengoreksi saldo menjadi 12");
                 Check.Sama(1, Db.JumlahLedger("opname", 1, "product", 1), "UI opname menulis ledger sekali");
 
                 Ui.Klik(Ui.MenuButton(form, "stok-transfer"));
-                inv = CurrentInventory(form);
+                Ui.Pump(100);
+                UcTransferStok inv = CurrentPage<UcTransferStok>(form);
+                Check.Benar(inv != null, "menu transfer membuka UC mandiri");
                 SendThroughUi(inv, dialogs, 2m);
                 int receivedId = Db.Bulat("SELECT MAX(id) FROM stock_transfers");
                 Check.Sama("pending", Db.StatusTransfer(receivedId), "UI kirim menghasilkan pending");
@@ -546,13 +758,15 @@ namespace InventoryChecks
                 Check.Sama(1, detailGrid.Rows.Count, "muat ulang mengembalikan rincian");
 
                 Ui.Klik(Ui.MenuButton(form, "stok-mutasi"));
-                inv = CurrentInventory(form);
-                Ui.Wajib<ComboBox>(inv, "comboBoxTipeMutasi").SelectedIndex = 1;
-                SelectItem(Ui.Wajib<ComboBox>(inv, "comboBoxItemMutasi"), 1);
-                Ui.Wajib<DateTimePicker>(inv, "dateTimePickerDariMutasi").Value = DateTime.Today.AddDays(-1);
-                Ui.Wajib<DateTimePicker>(inv, "dateTimePickerSampaiMutasi").Value = DateTime.Today.AddDays(1);
-                Ui.Klik(Ui.Wajib<Button>(inv, "buttonTampilkanMutasi"));
-                System.Data.DataTable history = Ui.Wajib<DataGridView>(inv, "dataGridViewMutasi").DataSource as System.Data.DataTable;
+                Ui.Pump(100);
+                UcRiwayatMutasi mutasi = CurrentPage<UcRiwayatMutasi>(form);
+                Check.Benar(mutasi != null, "menu riwayat membuka UC mandiri");
+                Ui.Wajib<ComboBox>(mutasi, "comboBoxTipeMutasi").SelectedIndex = 1;
+                SelectItem(Ui.Wajib<ComboBox>(mutasi, "comboBoxItemMutasi"), 1);
+                Ui.Wajib<DateTimePicker>(mutasi, "dateTimePickerDariMutasi").Value = DateTime.Today.AddDays(-1);
+                Ui.Wajib<DateTimePicker>(mutasi, "dateTimePickerSampaiMutasi").Value = DateTime.Today.AddDays(1);
+                Ui.Klik(Ui.Wajib<Button>(mutasi, "buttonTampilkanMutasi"));
+                System.Data.DataTable history = Ui.Wajib<DataGridView>(mutasi, "dataGridViewMutasi").DataSource as System.Data.DataTable;
                 Check.Benar(history != null, "riwayat UI memuat data");
                 Check.Sama(5, history.Rows.Count, "riwayat asal memuat restock, opname, dua kirim, dan batal");
                 foreach (string source in new string[] { "restock", "opname", "transfer_out", "transfer_cancel" })
@@ -570,7 +784,7 @@ namespace InventoryChecks
             }
         }
 
-        private static void SendThroughUi(UcInventaris inv, DialogPlan dialogs, decimal qty)
+        private static void SendThroughUi(UcTransferStok inv, DialogPlan dialogs, decimal qty)
         {
             Ui.Wajib<ComboBox>(inv, "comboBoxTujuanTransfer").SelectedValue = 2;
             SelectItem(Ui.Wajib<ComboBox>(inv, "comboBoxItemTransfer"), 1);
@@ -582,7 +796,7 @@ namespace InventoryChecks
             Ui.Klik(Ui.Wajib<Button>(inv, "buttonKirimTransfer"));
         }
 
-        private static int SelectedTransferId(UcInventaris inv)
+        private static int SelectedTransferId(UcTransferStok inv)
         {
             DataGridView grid = Ui.Wajib<DataGridView>(inv, "dataGridViewTransfer");
             if (grid.SelectedRows.Count == 0)
@@ -593,7 +807,7 @@ namespace InventoryChecks
             return data == null ? 0 : Convert.ToInt32(data["id"]);
         }
 
-        private static void SelectTransferThroughUi(UcInventaris inv, int id)
+        private static void SelectTransferThroughUi(UcTransferStok inv, int id)
         {
             DataGridView grid = Ui.Wajib<DataGridView>(inv, "dataGridViewTransfer");
             grid.ClearSelection();
@@ -645,10 +859,31 @@ namespace InventoryChecks
             Check.Benar(selected != null && selected.Id == itemId, combo.Name + " tidak memuat item #" + itemId);
         }
 
-        private static UcInventaris CurrentInventory(Form form)
+        private static T CurrentPage<T>(Form form) where T : Control
         {
             Panel panel = Ui.Wajib<Panel>(form, "panelKonten");
-            return panel.Controls.OfType<UcInventaris>().FirstOrDefault();
+            return panel.Controls.OfType<T>().FirstOrDefault();
+        }
+
+        // Bukti tidak ada query transfer: SELECT hanya disisakan untuk tabel header
+        // (app_config/users/branches). Query transfer apa pun akan memunculkan dialog
+        // kegagalan yang tidak diharapkan sehingga kasus ini gagal.
+        private static void RevokeTransferSelect(bool enabled)
+        {
+            string account = Db.Teks("SELECT CURRENT_USER()");
+            int at = account == null ? -1 : account.LastIndexOf('@');
+            Check.Benar(at > 0, "akun SQL uji harus user@host");
+            string quoted = "'" + account.Substring(0, at).Replace("'", "''") + "'@'" +
+                account.Substring(at + 1).Replace("'", "''") + "'";
+            // Semula user hanya punya ALL pada database (dari runner). Saat dinonaktifkan
+            // seluruh hak database dicabut lalu hanya tabel header yang tetap terbaca.
+            string sql = enabled
+                ? "GRANT ALL PRIVILEGES ON db_uas_pos.* TO " + quoted + "; FLUSH PRIVILEGES;"
+                : "REVOKE ALL PRIVILEGES ON db_uas_pos.* FROM " + quoted + "; " +
+                  "GRANT SELECT ON db_uas_pos.app_config TO " + quoted + "; " +
+                  "GRANT SELECT ON db_uas_pos.users TO " + quoted + "; " +
+                  "GRANT SELECT ON db_uas_pos.branches TO " + quoted + "; FLUSH PRIVILEGES;";
+            Db.BatchServer(sql);
         }
     }
 }

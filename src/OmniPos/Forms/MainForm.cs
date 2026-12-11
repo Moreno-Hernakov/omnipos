@@ -253,8 +253,7 @@ namespace OmniPos.Forms
 
         private void BukaMenu(string kunci, string judul, Button tombol)
         {
-            UcInventaris inventarisAktif = halamanAktif as UcInventaris;
-            if (inventarisAktif != null && !inventarisAktif.BolehTinggalkanHalaman())
+            if (!BolehTinggalkanHalamanAktif())
             {
                 return;
             }
@@ -275,6 +274,30 @@ namespace OmniPos.Forms
             tombol.BackColor = Tema.Primer;
             tombol.ForeColor = Color.White;
             tombol.FlatAppearance.MouseOverBackColor = Tema.PrimerGelap;
+        }
+
+        private bool BolehTinggalkanHalamanAktif()
+        {
+            // Hanya tiga halaman tulis inventaris yang punya draft; riwayat read-only.
+            UcStokMasuk stokMasuk = halamanAktif as UcStokMasuk;
+            if (stokMasuk != null)
+            {
+                return stokMasuk.BolehTinggalkanHalaman();
+            }
+
+            UcStokOpname stokOpname = halamanAktif as UcStokOpname;
+            if (stokOpname != null)
+            {
+                return stokOpname.BolehTinggalkanHalaman();
+            }
+
+            UcTransferStok transferStok = halamanAktif as UcTransferStok;
+            if (transferStok != null)
+            {
+                return transferStok.BolehTinggalkanHalaman();
+            }
+
+            return true;
         }
 
         private void TampilkanHalaman(string kunci, string judul)
@@ -318,13 +341,32 @@ namespace OmniPos.Forms
                 return dashboard;
             }
 
-            if (kunci == "stok-masuk" || kunci == "stok-opname" ||
-                kunci == "stok-transfer" || kunci == "stok-mutasi")
+            if (kunci == "stok-masuk")
             {
-                UcInventaris inventaris = new UcInventaris();
-                inventaris.AturData(pengguna, pengaturan);
-                inventaris.PilihTab(kunci);
-                return inventaris;
+                UcStokMasuk stokMasuk = new UcStokMasuk();
+                stokMasuk.AturData(pengguna, pengaturan);
+                return stokMasuk;
+            }
+
+            if (kunci == "stok-opname")
+            {
+                UcStokOpname stokOpname = new UcStokOpname();
+                stokOpname.AturData(pengguna, pengaturan);
+                return stokOpname;
+            }
+
+            if (kunci == "stok-transfer")
+            {
+                UcTransferStok transferStok = new UcTransferStok();
+                transferStok.AturData(pengguna, pengaturan);
+                return transferStok;
+            }
+
+            if (kunci == "stok-mutasi")
+            {
+                UcRiwayatMutasi riwayatMutasi = new UcRiwayatMutasi();
+                riwayatMutasi.AturData(pengguna, pengaturan);
+                return riwayatMutasi;
             }
 
             if (kunci == "produk")
@@ -477,13 +519,9 @@ namespace OmniPos.Forms
         protected override void OnFormClosing(FormClosingEventArgs e)
         {
             base.OnFormClosing(e);
-            if (!e.Cancel)
+            if (!e.Cancel && !BolehTinggalkanHalamanAktif())
             {
-                UcInventaris inventarisAktif = halamanAktif as UcInventaris;
-                if (inventarisAktif != null && !inventarisAktif.BolehTinggalkanHalaman())
-                {
-                    e.Cancel = true;
-                }
+                e.Cancel = true;
             }
 
             if (e.Cancel)

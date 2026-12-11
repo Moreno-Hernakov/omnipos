@@ -205,6 +205,7 @@ namespace InventoryChecks
                 C("history", "100-row-page-boundaries", HistoryChecks.Pages),
                 C("history", "authorization-and-invalid-page", HistoryChecks.Validation),
                 C("history", "projection-latest-filter-and-scope", HistoryChecks.ProjectionAndScope),
+                C("ui", "inventory-standalone-page-dispatch", UiChecks.StandaloneDispatch),
                 C("ui", "inventory-control-state-and-low-stock", UiChecks.ControlState),
                 C("ui", "draft-guard-navigation-close-logout", UiChecks.DraftGuards),
                 C("ui", "shell-dispatch-roles-and-audit-surface", UiChecks.ShellSurface),
