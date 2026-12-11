@@ -26,7 +26,10 @@ __pycache__/
 
 # Agent tooling & scratch lokal (jangan di-commit)
 .superpowers/
-docs/superpowers/
+docs/superpowers/*
+!docs/superpowers/specs/
+docs/superpowers/specs/*
+!docs/superpowers/specs/2026-12-11-inventory-standalone-ucs-design.md
 .omp/*
 !.omp/mcp.json
 
