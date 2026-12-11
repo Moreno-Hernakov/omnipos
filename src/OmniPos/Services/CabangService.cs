@@ -30,28 +30,15 @@ namespace OmniPos.Services
         {
             pesan = "";
 
-            if (!aksesService.PastikanSuperAdminAktif(penggunaLogin, out pesan))
+            if (penggunaLogin == null)
             {
+                pesan = PesanAkses.SesiTidakValid;
                 return false;
             }
 
             if (cabang == null)
             {
                 pesan = "Data cabang tidak tersedia.";
-                return false;
-            }
-
-            // Cabang tambahan tidak boleh dibuat saat multi-cabang mati; cabang lama masih boleh diubah.
-            // Baca flag aktual dari DB agar halaman yang sudah terbuka tidak memakai nilai stale.
-            bool multiBranchAktif = multiBranch;
-            if (cabang.Id == 0)
-            {
-                multiBranchAktif = AmbilMultiBranchAktif();
-            }
-
-            if (!multiBranchAktif && cabang.Id == 0)
-            {
-                pesan = "Multi-cabang sedang dimatikan. Aktifkan dulu di menu Profil Toko.";
                 return false;
             }
 
@@ -78,16 +65,45 @@ namespace OmniPos.Services
 
             try
             {
-                if (cabang.Id == 0)
+                using (MySqlConnection koneksi = KoneksiDB.GetConnection())
                 {
-                    cabangRepository.Tambah(cabang);
-                }
-                else
-                {
-                    cabangRepository.Ubah(cabang);
-                }
+                    koneksi.Open();
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                    {
+                        if (!aksesService.PastikanSuperAdminAktif(koneksi, transaksi, penggunaLogin, out pesan))
+                        {
+                            transaksi.Rollback();
+                            return false;
+                        }
 
-                return true;
+                        // Cabang tambahan tidak boleh dibuat saat multi-cabang mati; cabang lama masih boleh diubah.
+                        // Baca flag aktual dari DB di transaksi yang sama agar tidak ada celah race dengan simpan profil.
+                        bool multiBranchAktif = multiBranch;
+                        if (cabang.Id == 0)
+                        {
+                            multiBranchAktif = AmbilMultiBranchAktif(koneksi, transaksi);
+                        }
+
+                        if (!multiBranchAktif && cabang.Id == 0)
+                        {
+                            transaksi.Rollback();
+                            pesan = "Multi-cabang sedang dimatikan. Aktifkan dulu di menu Profil Toko.";
+                            return false;
+                        }
+
+                        if (cabang.Id == 0)
+                        {
+                            cabangRepository.Tambah(koneksi, transaksi, cabang);
+                        }
+                        else
+                        {
+                            cabangRepository.Ubah(koneksi, transaksi, cabang);
+                        }
+
+                        transaksi.Commit();
+                        return true;
+                    }
+                }
             }
             catch (MySqlException ex)
             {
@@ -112,6 +128,24 @@ namespace OmniPos.Services
         private bool AmbilMultiBranchAktif()
         {
             Dictionary<string, string> data = pengaturanRepository.AmbilSemua();
+            return BacaFlagMultiBranch(data);
+        }
+
+        private bool AmbilMultiBranchAktif(MySqlConnection koneksi, MySqlTransaction transaksi)
+        {
+            string nilai = pengaturanRepository.AmbilNilaiUntukKunci(koneksi, transaksi, "enable_multi_branch");
+
+            if (nilai == null)
+            {
+                // Konsisten dengan pembacaan flag lain: bila kunci tidak ada, anggap aktif.
+                return true;
+            }
+
+            return nilai == "1";
+        }
+
+        private bool BacaFlagMultiBranch(Dictionary<string, string> data)
+        {
             string nilai;
 
             if (data.TryGetValue("enable_multi_branch", out nilai))

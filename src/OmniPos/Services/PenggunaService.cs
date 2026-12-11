@@ -33,8 +33,9 @@ namespace OmniPos.Services
         {
             pesan = "";
 
-            if (!aksesService.PastikanSuperAdminAktif(penggunaLogin, out pesan))
+            if (penggunaLogin == null)
             {
+                pesan = PesanAkses.SesiTidakValid;
                 return false;
             }
 
@@ -44,64 +45,38 @@ namespace OmniPos.Services
                 return false;
             }
 
-            bool baru = calon.Id == 0;
-            User lama = null;
-
             try
             {
-                if (!baru)
+                using (MySqlConnection koneksi = KoneksiDB.GetConnection())
                 {
-                    lama = userRepository.CariBerdasarkanId(calon.Id);
-
-                    if (lama == null)
+                    koneksi.Open();
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction())
                     {
-                        pesan = "Pengguna yang dipilih tidak ditemukan.";
-                        return false;
-                    }
+                        if (!aksesService.PastikanSuperAdminAktif(koneksi, transaksi, penggunaLogin, out pesan))
+                        {
+                            transaksi.Rollback();
+                            return false;
+                        }
 
-                    // Username tidak boleh diubah saat edit; pakai nilai yang tersimpan.
-                    calon.Username = lama.Username;
-                }
+                        bool berhasil = SimpanDalamTransaksi(
+                            koneksi,
+                            transaksi,
+                            calon,
+                            password,
+                            konfirmasiPassword,
+                            penggunaLogin,
+                            out pesan);
 
-                pesan = ValidasiSemua(calon, password, konfirmasiPassword, baru);
+                        if (!berhasil)
+                        {
+                            transaksi.Rollback();
+                            return false;
+                        }
 
-                if (pesan != "")
-                {
-                    return false;
-                }
-
-                if (baru && userRepository.UsernameDipakai(calon.Username, 0))
-                {
-                    pesan = "Username sudah dipakai pengguna lain.";
-                    return false;
-                }
-
-                if (!baru)
-                {
-                    pesan = ValidasiPerubahanAman(calon, lama, penggunaLogin);
-
-                    if (pesan != "")
-                    {
-                        return false;
+                        transaksi.Commit();
+                        return true;
                     }
                 }
-
-                if (baru)
-                {
-                    calon.PasswordHash = AuthService.HitungSha256(password);
-                    userRepository.Tambah(calon);
-                }
-                else
-                {
-                    string hashBaru = string.IsNullOrEmpty(password)
-                        ? null
-                        : AuthService.HitungSha256(password);
-                    bool guardSuperAdminAktif = lama.Role == "super_admin"
-                        && (calon.Role != "super_admin" || !calon.IsActive);
-                    userRepository.Ubah(calon, hashBaru, guardSuperAdminAktif);
-                }
-
-                return true;
             }
             catch (InvalidOperationException ex)
             {
@@ -139,16 +114,67 @@ namespace OmniPos.Services
         {
             pesan = "";
 
-            if (!aksesService.PastikanSuperAdminAktif(penggunaLogin, out pesan))
+            if (penggunaLogin == null)
             {
+                pesan = PesanAkses.SesiTidakValid;
                 return false;
             }
 
-            User pengguna;
-
             try
             {
-                pengguna = userRepository.CariBerdasarkanId(userId);
+                using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+                {
+                    koneksi.Open();
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                    {
+                        if (!aksesService.PastikanSuperAdminAktif(koneksi, transaksi, penggunaLogin, out pesan))
+                        {
+                            transaksi.Rollback();
+                            return false;
+                        }
+
+                        User pengguna = userRepository.CariBerdasarkanIdUntukKunci(koneksi, transaksi, userId);
+
+                        if (pengguna == null)
+                        {
+                            transaksi.Rollback();
+                            pesan = "Pengguna yang dipilih tidak ditemukan.";
+                            return false;
+                        }
+
+                        pengguna.IsActive = false;
+
+                        bool berhasil = SimpanDalamTransaksi(
+                            koneksi,
+                            transaksi,
+                            pengguna,
+                            "",
+                            "",
+                            penggunaLogin,
+                            out pesan);
+
+                        if (!berhasil)
+                        {
+                            transaksi.Rollback();
+                            return false;
+                        }
+
+                        transaksi.Commit();
+                        return true;
+                    }
+                }
+            }
+            catch (InvalidOperationException ex)
+            {
+                if (ex.Message == "SUPER_ADMIN_TERAKHIR")
+                {
+                    pesan = "Harus ada minimal satu Super Admin aktif. Perubahan dibatalkan.";
+                    return false;
+                }
+
+                Debug.WriteLine("Nonaktifkan pengguna gagal: " + ex.Message);
+                pesan = "Data pengguna gagal disimpan. Periksa data lalu coba lagi.";
+                return false;
             }
             catch (MySqlException ex)
             {
@@ -156,15 +182,85 @@ namespace OmniPos.Services
                 pesan = "Data pengguna tidak dapat dimuat.";
                 return false;
             }
-
-            if (pengguna == null)
+            catch (ConfigurationErrorsException ex)
             {
-                pesan = "Pengguna yang dipilih tidak ditemukan.";
+                Debug.WriteLine("Nonaktifkan pengguna gagal: " + ex.Message);
+                pesan = "Tidak dapat terhubung ke database. Coba lagi atau hubungi administrator.";
+                return false;
+            }
+            catch (ArgumentException ex)
+            {
+                Debug.WriteLine("Nonaktifkan pengguna gagal: " + ex.Message);
+                pesan = "Tidak dapat terhubung ke database. Coba lagi atau hubungi administrator.";
+                return false;
+            }
+        }
+
+        // Actor sudah divalidasi dan dikunci oleh caller dalam transaksi yang sama.
+        private bool SimpanDalamTransaksi(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            User calon,
+            string password,
+            string konfirmasiPassword,
+            User penggunaLogin,
+            out string pesan)
+        {
+            pesan = "";
+            bool baru = calon.Id == 0;
+            User lama = null;
+
+            if (!baru)
+            {
+                lama = userRepository.CariBerdasarkanIdUntukKunci(koneksi, transaksi, calon.Id);
+
+                if (lama == null)
+                {
+                    pesan = "Pengguna yang dipilih tidak ditemukan.";
+                    return false;
+                }
+
+                // Username tidak boleh diubah saat edit; pakai nilai yang tersimpan.
+                calon.Username = lama.Username;
+            }
+
+            pesan = ValidasiSemua(calon, password, konfirmasiPassword, baru);
+
+            if (pesan != "")
+            {
                 return false;
             }
 
-            pengguna.IsActive = false;
-            return Simpan(pengguna, "", "", penggunaLogin, out pesan);
+            if (baru && userRepository.UsernameDipakai(koneksi, transaksi, calon.Username, 0))
+            {
+                pesan = "Username sudah dipakai pengguna lain.";
+                return false;
+            }
+
+            if (!baru)
+            {
+                pesan = ValidasiPerubahanAman(calon, lama, penggunaLogin);
+
+                if (pesan != "")
+                {
+                    return false;
+                }
+            }
+
+            if (baru)
+            {
+                calon.PasswordHash = AuthService.HitungSha256(password);
+                userRepository.Tambah(koneksi, transaksi, calon);
+            }
+            else
+            {
+                string hashBaru = string.IsNullOrEmpty(password)
+                    ? null
+                    : AuthService.HitungSha256(password);
+                userRepository.Ubah(koneksi, transaksi, calon, hashBaru);
+            }
+
+            return true;
         }
 
         private string ValidasiSemua(User calon, string password, string konfirmasiPassword, bool baru)
@@ -211,14 +307,8 @@ namespace OmniPos.Services
                 return "Tidak dapat menonaktifkan atau mengubah peran akun yang sedang login.";
             }
 
-            bool mencabutSuperAdmin = lama.Role == "super_admin"
-                && (calon.Role != "super_admin" || !calon.IsActive);
-
-            if (mencabutSuperAdmin && userRepository.HitungSuperAdminAktif(lama.Id) == 0)
-            {
-                return "Harus ada minimal satu Super Admin aktif. Perubahan dibatalkan.";
-            }
-
+            // Guard "minimal satu Super Admin aktif" ditegakkan atomik di repository
+            // berdasarkan state aktual terkunci + proposed state, bukan hitung terpisah.
             return "";
         }
 

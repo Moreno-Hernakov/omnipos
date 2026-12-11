@@ -237,8 +237,14 @@ namespace OmniPos.Controls
             if (!cabangService.Simpan(cabang, PenggunaLogin, multiBranch, out pesan))
             {
                 labelPesanCabang.Text = pesan;
+
+                if (pesan == PesanAkses.SesiTidakValid)
+                {
+                    TanganiSesiTidakValid(pesan);
+                    return;
+                }
+
                 MessageBox.Show(pesan, "Data Cabang", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                TanganiSesiTidakValid(pesan);
                 return;
             }
 
@@ -286,8 +292,14 @@ namespace OmniPos.Controls
                 out pesan))
             {
                 labelPesanPengguna.Text = pesan;
+
+                if (pesan == PesanAkses.SesiTidakValid)
+                {
+                    TanganiSesiTidakValid(pesan);
+                    return;
+                }
+
                 MessageBox.Show(pesan, "Data Pengguna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                TanganiSesiTidakValid(pesan);
                 return;
             }
 
@@ -324,8 +336,14 @@ namespace OmniPos.Controls
             if (!penggunaService.Nonaktifkan(penggunaTerpilihId, PenggunaLogin, out pesan))
             {
                 labelPesanPengguna.Text = pesan;
+
+                if (pesan == PesanAkses.SesiTidakValid)
+                {
+                    TanganiSesiTidakValid(pesan);
+                    return;
+                }
+
                 MessageBox.Show(pesan, "Data Pengguna", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                TanganiSesiTidakValid(pesan);
                 return;
             }
 
@@ -334,17 +352,15 @@ namespace OmniPos.Controls
 
         private void TanganiSesiTidakValid(string pesan)
         {
-            if (pesan != PesanAkses.SesiTidakValid)
-            {
-                return;
-            }
-
             MainForm main = FindForm() as MainForm;
 
             if (main != null)
             {
                 main.PaksaKeluarKarenaSesi(pesan);
+                return;
             }
+
+            MessageBox.Show(pesan, "Sesi Berakhir", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }

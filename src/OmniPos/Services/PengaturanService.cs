@@ -82,8 +82,9 @@ namespace OmniPos.Services
         {
             pesan = "";
 
-            if (!aksesService.PastikanSuperAdminAktif(penggunaLogin, out pesan))
+            if (penggunaLogin == null)
             {
+                pesan = PesanAkses.SesiTidakValid;
                 return false;
             }
 
@@ -142,7 +143,22 @@ namespace OmniPos.Services
 
             try
             {
-                pengaturanRepository.SimpanNilai(nilai);
+                using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+                {
+                    koneksi.Open();
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                    {
+                        if (!aksesService.PastikanSuperAdminAktif(koneksi, transaksi, penggunaLogin, out pesan))
+                        {
+                            transaksi.Rollback();
+                            return false;
+                        }
+
+                        pengaturanRepository.SimpanNilai(koneksi, transaksi, nilai);
+                        transaksi.Commit();
+                    }
+                }
+
                 return true;
             }
             catch (MySqlException ex)

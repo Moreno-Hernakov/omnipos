@@ -71,6 +71,21 @@ namespace OmniPos.Repositories
             }
         }
 
+        public void Tambah(MySqlConnection koneksi, MySqlTransaction transaksi, Cabang cabang)
+        {
+            const string query =
+                "INSERT INTO branches (nama_cabang, alamat, no_telp, is_pusat) " +
+                "VALUES (@nama, @alamat, @telepon, 0)";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@nama", cabang.NamaCabang);
+                perintah.Parameters.AddWithValue("@alamat", cabang.Alamat);
+                perintah.Parameters.AddWithValue("@telepon", cabang.NoTelp);
+                perintah.ExecuteNonQuery();
+            }
+        }
+
         // is_pusat sengaja tidak diubah dari halaman pengaturan.
         public void Ubah(Cabang cabang)
         {
@@ -85,6 +100,21 @@ namespace OmniPos.Repositories
                 perintah.Parameters.AddWithValue("@telepon", cabang.NoTelp);
                 perintah.Parameters.AddWithValue("@id", cabang.Id);
                 koneksi.Open();
+                perintah.ExecuteNonQuery();
+            }
+        }
+
+        public void Ubah(MySqlConnection koneksi, MySqlTransaction transaksi, Cabang cabang)
+        {
+            const string query =
+                "UPDATE branches SET nama_cabang = @nama, alamat = @alamat, no_telp = @telepon WHERE id = @id";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@nama", cabang.NamaCabang);
+                perintah.Parameters.AddWithValue("@alamat", cabang.Alamat);
+                perintah.Parameters.AddWithValue("@telepon", cabang.NoTelp);
+                perintah.Parameters.AddWithValue("@id", cabang.Id);
                 perintah.ExecuteNonQuery();
             }
         }

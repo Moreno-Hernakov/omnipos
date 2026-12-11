@@ -83,5 +83,37 @@ namespace OmniPos.Services
                 return false;
             }
         }
+
+        // Validasi actor di dalam transaksi write yang sama agar pencabutan akses tidak bisa menyelinap.
+        public bool PastikanSuperAdminAktif(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            User penggunaLogin,
+            out string pesan)
+        {
+            pesan = "";
+
+            if (penggunaLogin == null)
+            {
+                pesan = PesanAkses.SesiTidakValid;
+                return false;
+            }
+
+            User penggunaAktual = userRepository.CariBerdasarkanIdUntukKunci(koneksi, transaksi, penggunaLogin.Id);
+
+            if (penggunaAktual == null || !penggunaAktual.IsActive || penggunaAktual.Role != "super_admin")
+            {
+                pesan = PesanAkses.SesiTidakValid;
+                return false;
+            }
+
+            penggunaLogin.Username = penggunaAktual.Username;
+            penggunaLogin.NamaLengkap = penggunaAktual.NamaLengkap;
+            penggunaLogin.BranchId = penggunaAktual.BranchId;
+            penggunaLogin.Role = penggunaAktual.Role;
+            penggunaLogin.IsActive = penggunaAktual.IsActive;
+            penggunaLogin.NamaCabang = penggunaAktual.NamaCabang;
+            return true;
+        }
     }
 }

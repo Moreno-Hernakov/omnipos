@@ -78,8 +78,12 @@ namespace InventoryChecks
             Check.Sama("0", Db.Teks("SELECT setting_value FROM app_config WHERE setting_key='enable_recipe_bom'"), "FNB off disables BOM");
             CabangService branches = new CabangService();
             Cabang branch = new Cabang { NamaCabang = "Cabang Integrasi", Alamat = "Jalan Pengujian 123", NoTelp = "031123456", IsPusat = true };
-            Check.Gagal(branches.Simpan(branch, admin, false, out message), "single-branch disallows new branch");
-            Check.Benar(branches.Simpan(branch, admin, true, out message), message);
+            // Kontrak produksi: flag multi-cabang dibaca dari DB di dalam transaksi simpan.
+            Db.Exec("UPDATE app_config SET setting_value='0' WHERE setting_key='enable_multi_branch'");
+            Check.Gagal(branches.Simpan(branch, admin, true, out message), "single-branch disallows new branch");
+            Check.Sama("Multi-cabang sedang dimatikan. Aktifkan dulu di menu Profil Toko.", message, "single-branch message");
+            Db.Exec("UPDATE app_config SET setting_value='1' WHERE setting_key='enable_multi_branch'");
+            Check.Benar(branches.Simpan(branch, admin, false, out message), message);
             Check.Sama(0, Db.Bulat("SELECT is_pusat FROM branches WHERE nama_cabang='Cabang Integrasi'"), "new branch never becomes center");
             PenggunaService users = new PenggunaService();
             User calon = new User { Username = "newcashier", NamaLengkap = "Kasir Baru", Role = "cashier", BranchId = 1, IsActive = true };

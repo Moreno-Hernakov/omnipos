@@ -36,10 +36,6 @@ namespace OmniPos.Repositories
         // Menyimpan beberapa kunci sekaligus dalam satu transaksi agar profil toko tidak setengah berubah.
         public void SimpanNilai(Dictionary<string, string> nilai)
         {
-            const string query =
-                "INSERT INTO app_config (setting_key, setting_value) VALUES (@kunci, @nilai) " +
-                "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)";
-
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             {
                 koneksi.Open();
@@ -48,16 +44,7 @@ namespace OmniPos.Repositories
                 {
                     try
                     {
-                        foreach (KeyValuePair<string, string> item in nilai)
-                        {
-                            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
-                            {
-                                perintah.Parameters.AddWithValue("@kunci", item.Key);
-                                perintah.Parameters.AddWithValue("@nilai", item.Value);
-                                perintah.ExecuteNonQuery();
-                            }
-                        }
-
+                        SimpanNilai(koneksi, transaksi, nilai);
                         transaksi.Commit();
                     }
                     catch
@@ -74,6 +61,66 @@ namespace OmniPos.Repositories
                         throw;
                     }
                 }
+            }
+        }
+
+        // Versi transaksional agar caller bisa menggabungkan validasi otorisasi dan write dalam transaksi yang sama.
+        public void SimpanNilai(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            Dictionary<string, string> nilai)
+        {
+            const string query =
+                "INSERT INTO app_config (setting_key, setting_value) VALUES (@kunci, @nilai) " +
+                "ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)";
+
+            foreach (KeyValuePair<string, string> item in nilai)
+            {
+                using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+                {
+                    perintah.Parameters.AddWithValue("@kunci", item.Key);
+                    perintah.Parameters.AddWithValue("@nilai", item.Value);
+                    perintah.ExecuteNonQuery();
+                }
+            }
+        }
+
+        public Dictionary<string, string> AmbilSemua(MySqlConnection koneksi, MySqlTransaction transaksi)
+        {
+            Dictionary<string, string> hasil = new Dictionary<string, string>();
+            const string query = "SELECT setting_key, setting_value FROM app_config";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            using (MySqlDataReader pembaca = perintah.ExecuteReader())
+            {
+                while (pembaca.Read())
+                {
+                    string kunci = pembaca.GetString("setting_key");
+                    string nilai = pembaca.IsDBNull(pembaca.GetOrdinal("setting_value"))
+                        ? ""
+                        : pembaca.GetString("setting_value");
+
+                    hasil[kunci] = nilai;
+                }
+            }
+
+            return hasil;
+        }
+
+        // Kunci baris config agar pembacaan flag konsisten dengan writer lain dalam transaksi.
+        public string AmbilNilaiUntukKunci(
+            MySqlConnection koneksi,
+            MySqlTransaction transaksi,
+            string kunci)
+        {
+            const string query =
+                "SELECT setting_value FROM app_config WHERE setting_key = @kunci LIMIT 1 FOR UPDATE";
+
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@kunci", kunci);
+                object hasil = perintah.ExecuteScalar();
+                return hasil == null || hasil == DBNull.Value ? null : hasil.ToString();
             }
         }
 

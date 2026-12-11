@@ -117,18 +117,14 @@ namespace OmniPos.Controls
             if (!pengaturanService.SimpanProfilToko(toko, PenggunaLogin, out pesan))
             {
                 labelPesan.Text = pesan;
-                MessageBox.Show(pesan, "Profil Toko", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
                 if (pesan == PesanAkses.SesiTidakValid)
                 {
-                    MainForm main = FindForm() as MainForm;
-
-                    if (main != null)
-                    {
-                        main.PaksaKeluarKarenaSesi(pesan);
-                    }
+                    TanganiSesiTidakValid(pesan);
+                    return;
                 }
 
+                MessageBox.Show(pesan, "Profil Toko", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -137,6 +133,19 @@ namespace OmniPos.Controls
                 "Profil Toko",
                 MessageBoxButtons.OK,
                 MessageBoxIcon.Information);
+        }
+
+        private void TanganiSesiTidakValid(string pesan)
+        {
+            MainForm main = FindForm() as MainForm;
+
+            if (main != null)
+            {
+                main.PaksaKeluarKarenaSesi(pesan);
+                return;
+            }
+
+            MessageBox.Show(pesan, "Sesi Berakhir", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
 
         private void buttonBatal_Click(object sender, EventArgs e)
