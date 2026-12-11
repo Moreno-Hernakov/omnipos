@@ -46,6 +46,12 @@
     <Compile Include="Program.cs" />
     <Compile Include="Tema.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Forms\DaftarNotaForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\DaftarNotaForm.Designer.cs">
+      <DependentUpon>DaftarNotaForm.cs</DependentUpon>
+    </Compile>
     <Compile Include="Forms\LoginForm.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -58,11 +64,30 @@
     <Compile Include="Forms\MainForm.Designer.cs">
       <DependentUpon>MainForm.cs</DependentUpon>
     </Compile>
+    <Compile Include="Forms\OnboardingWizardForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\OnboardingWizardForm.Designer.cs">
+      <DependentUpon>OnboardingWizardForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\StrukPreviewForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Forms\StrukPreviewForm.Designer.cs">
+      <DependentUpon>StrukPreviewForm.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Forms\StrukPrinter.cs" />
     <Compile Include="Controls\UcBeranda.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Include="Controls\UcBeranda.Designer.cs">
       <DependentUpon>UcBeranda.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcKasir.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcKasir.Designer.cs">
+      <DependentUpon>UcKasir.cs</DependentUpon>
     </Compile>
     <Compile Include="Controls\UcSegeraHadir.cs">
       <SubType>UserControl</SubType>
@@ -70,6 +95,40 @@
     <Compile Include="Controls\UcSegeraHadir.Designer.cs">
       <DependentUpon>UcSegeraHadir.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\UcKategori.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcKategori.Designer.cs">
+      <DependentUpon>UcKategori.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcMasterProduk.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcMasterProduk.Designer.cs">
+      <DependentUpon>UcMasterProduk.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcBahanBaku.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcBahanBaku.Designer.cs">
+      <DependentUpon>UcBahanBaku.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcResepBOM.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcResepBOM.Designer.cs">
+      <DependentUpon>UcResepBOM.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Models\Branch.cs" />
+    <Compile Include="Models\Kategori.cs" />
+    <Compile Include="Models\Produk.cs" />
+    <Compile Include="Models\ProdukKatalog.cs" />
+    <Compile Include="Repositories\ProductCatalogRepository.cs" />
+    <Compile Include="Services\ProductCatalogService.cs" />
+    <Compile Include="Forms\KatalogForm.cs"><SubType>Form</SubType></Compile>
+    <Compile Include="Forms\KatalogForm.Designer.cs"><DependentUpon>KatalogForm.cs</DependentUpon></Compile>
+    <Compile Include="Models\BahanBaku.cs" />
+    <Compile Include="Models\ResepItem.cs" />
     <Compile Include="Controls\UcPengaturanToko.cs">
       <SubType>UserControl</SubType>
     </Compile>
@@ -82,32 +141,130 @@
     <Compile Include="Controls\UcPengaturanPengguna.Designer.cs">
       <DependentUpon>UcPengaturanPengguna.cs</DependentUpon>
     </Compile>
+    <Compile Include="Controls\UcServis.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcServis.Designer.cs">
+      <DependentUpon>UcServis.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcShift.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcShift.Designer.cs">
+      <DependentUpon>UcShift.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Models\DataStruk.cs" />
+    <Compile Include="Models\HasilServis.cs" />
+    <Compile Include="Models\HasilShift.cs" />
+    <Compile Include="Models\HasilTransaksi.cs" />
+    <Compile Include="Models\ItemKeranjang.cs" />
+    <Compile Include="Models\KategoriOption.cs" />
+    <Compile Include="Models\PelangganRingkas.cs" />
+    <Compile Include="Models\PermintaanPelunasanHold.cs" />
+    <Compile Include="Models\PermintaanTransaksi.cs" />
+    <Compile Include="Models\ProdukKasir.cs" />
+    <Compile Include="Models\ServiceJob.cs" />
+    <Compile Include="Models\Shift.cs" />
+    <Compile Include="Models\TeknisiOption.cs" />
+    <Compile Include="Models\Transaksi.cs" />
+    <Compile Include="Models\TransaksiDetail.cs" />
     <Compile Include="Models\User.cs" />
     <Compile Include="Models\PengaturanAplikasi.cs" />
     <Compile Include="Models\DataOnboarding.cs" />
     <Compile Include="Models\PengaturanToko.cs" />
     <Compile Include="Models\Cabang.cs" />
+    <Compile Include="Controls\UcLaporan.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcLaporan.Designer.cs">
+      <DependentUpon>UcLaporan.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcDashboard.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcDashboard.Designer.cs">
+      <DependentUpon>UcDashboard.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Models\LaporanFilter.cs" />
+    <Compile Include="Models\LaporanHasil.cs" />
+    <Compile Include="Models\ProdukTerlaris.cs" />
+    <Compile Include="Models\TokoInfo.cs" />
     <Compile Include="Repositories\KoneksiDB.cs" />
+    <Compile Include="Repositories\KategoriRepository.cs" />
+    <Compile Include="Repositories\ProdukRepository.cs" />
+    <Compile Include="Repositories\BahanBakuRepository.cs" />
+    <Compile Include="Repositories\ResepRepository.cs" />
+    <Compile Include="Repositories\ServisRepository.cs" />
+    <Compile Include="Repositories\ShiftRepository.cs" />
+    <Compile Include="Repositories\TransaksiRepository.cs" />
     <Compile Include="Repositories\UserRepository.cs" />
     <Compile Include="Repositories\PengaturanRepository.cs" />
+    <Compile Include="Services\HasilOperasi.cs" />
+    <Compile Include="Services\MasterProdukService.cs" />
+    <Compile Include="Services\RecipeService.cs" />
+    <Compile Include="Services\AuthService.cs" />
+    <Compile Include="Services\ServisService.cs" />
+    <Compile Include="Services\ShiftService.cs" />
+    <Compile Include="Services\SistemService.cs" />
+    <Compile Include="Services\StrukService.cs" />
+    <Compile Include="Services\PengaturanService.cs" />
+    <Compile Include="Models\DataInventaris.cs" />
+    <Compile Include="Repositories\InventoryRepository.cs" />
+    <Compile Include="Repositories\TransferStokRepository.cs" />
+    <Compile Include="Services\InventoryService.cs" />
+    <Compile Include="Controls\UcStokMasuk.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcStokMasuk.Designer.cs">
+      <DependentUpon>UcStokMasuk.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcStokOpname.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcStokOpname.Designer.cs">
+      <DependentUpon>UcStokOpname.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcTransferStok.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcTransferStok.Designer.cs">
+      <DependentUpon>UcTransferStok.cs</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\UcRiwayatMutasi.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcRiwayatMutasi.Designer.cs">
+      <DependentUpon>UcRiwayatMutasi.cs</DependentUpon>
+    </Compile>
     <Compile Include="Repositories\OnboardingRepository.cs" />
     <Compile Include="Repositories\CabangRepository.cs" />
-    <Compile Include="Services\AuthService.cs" />
-    <Compile Include="Services\SistemService.cs" />
-    <Compile Include="Services\PengaturanService.cs" />
     <Compile Include="Services\ValidasiData.cs" />
     <Compile Include="Services\PesanAkses.cs" />
     <Compile Include="Services\AksesService.cs" />
     <Compile Include="Services\OnboardingService.cs" />
     <Compile Include="Services\CabangService.cs" />
     <Compile Include="Services\PenggunaService.cs" />
+    <Compile Include="Repositories\ReportRepository.cs" />
+    <Compile Include="Services\ReportService.cs" />
+    <Compile Include="Reports\Laporan.cs" />
+    <Compile Include="Services\TransactionService.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Reports\*.frx">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <None Include="App.config" />
   </ItemGroup>
   <ItemGroup>
+    <!--
+      Versi dipatok tepat ([8.4.0] = 8.4.0 saja, bukan "8.4.0 atau lebih baru").
+      MySql.Data 9.5.0 menghapus SslMode=None (bugs.mysql.com/119211), jadi range
+      terbuka bisa menarik versi yang mematahkan App.config tanpa peringatan.
+    -->
     <PackageReference Include="MySql.Data">
-      <Version>8.4.0</Version>
+      <Version>[8.4.0]</Version>
     </PackageReference>
     <PackageReference Include="FastReport.OpenSource">
       <Version>2026.2.8</Version>
@@ -115,6 +272,11 @@
     <PackageReference Include="FastReport.OpenSource.Export.PdfSimple">
       <Version>2026.2.8</Version>
     </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Controls\UcBahanBaku.resx">
+      <DependentUpon>UcBahanBaku.cs</DependentUpon>
+    </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

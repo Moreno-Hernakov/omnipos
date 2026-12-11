@@ -265,6 +265,11 @@ namespace OmniPos.Forms
 
         private void BukaMenu(string kunci, string judul, Button tombol)
         {
+            if (!BolehTinggalkanHalamanAktif())
+            {
+                return;
+            }
+
             TampilkanHalaman(kunci, judul);
 
             labelJudulHalaman.Text = judul;
@@ -281,6 +286,30 @@ namespace OmniPos.Forms
             tombol.BackColor = Tema.Primer;
             tombol.ForeColor = Color.White;
             tombol.FlatAppearance.MouseOverBackColor = Tema.PrimerGelap;
+        }
+
+        private bool BolehTinggalkanHalamanAktif()
+        {
+            // Hanya tiga halaman tulis inventaris yang punya draft; riwayat read-only.
+            UcStokMasuk stokMasuk = halamanAktif as UcStokMasuk;
+            if (stokMasuk != null)
+            {
+                return stokMasuk.BolehTinggalkanHalaman();
+            }
+
+            UcStokOpname stokOpname = halamanAktif as UcStokOpname;
+            if (stokOpname != null)
+            {
+                return stokOpname.BolehTinggalkanHalaman();
+            }
+
+            UcTransferStok transferStok = halamanAktif as UcTransferStok;
+            if (transferStok != null)
+            {
+                return transferStok.BolehTinggalkanHalaman();
+            }
+
+            return true;
         }
 
         private void TampilkanHalaman(string kunci, string judul)
@@ -312,6 +341,65 @@ namespace OmniPos.Forms
                     NamaPeran(pengguna.Role) + " - " + pengaturan.NamaCabang,
                     AmbilModulAktif());
                 return beranda;
+            } else if(kunci == "laporan")
+            {
+                UcLaporan laporan = new UcLaporan();
+                laporan.AturData(pengguna, pengaturan);
+                return laporan;
+            } else if (kunci == "dashboard")
+            {
+                UcDashboard dashboard = new UcDashboard();
+                dashboard.AturData(pengguna, pengaturan);
+                return dashboard;
+            }
+
+            if (kunci == "stok-masuk")
+            {
+                UcStokMasuk stokMasuk = new UcStokMasuk();
+                stokMasuk.AturData(pengguna, pengaturan);
+                return stokMasuk;
+            }
+
+            if (kunci == "stok-opname")
+            {
+                UcStokOpname stokOpname = new UcStokOpname();
+                stokOpname.AturData(pengguna, pengaturan);
+                return stokOpname;
+            }
+
+            if (kunci == "stok-transfer")
+            {
+                UcTransferStok transferStok = new UcTransferStok();
+                transferStok.AturData(pengguna, pengaturan);
+                return transferStok;
+            }
+
+            if (kunci == "stok-mutasi")
+            {
+                UcRiwayatMutasi riwayatMutasi = new UcRiwayatMutasi();
+                riwayatMutasi.AturData(pengguna, pengaturan);
+                return riwayatMutasi;
+            }
+
+            if (kunci == "produk")
+            {
+                UcMasterProduk masterProduk = new UcMasterProduk();
+                masterProduk.AturData(pengguna, pengaturan);
+                return masterProduk;
+            }
+
+            if (kunci == "bahan")
+            {
+                UcBahanBaku bahanBaku = new UcBahanBaku();
+                bahanBaku.AturData(pengguna, pengaturan);
+                return bahanBaku;
+            }
+
+            if (kunci == "resep")
+            {
+                UcResepBOM resepBom = new UcResepBOM();
+                resepBom.AturData(pengguna, pengaturan);
+                return resepBom;
             }
 
             if (kunci == "pengaturan-toko")
@@ -328,6 +416,27 @@ namespace OmniPos.Forms
                 dataPengguna.PenggunaLogin = pengguna;
                 dataPengguna.MuatData();
                 return dataPengguna;
+            }
+
+            if (kunci == "kasir")
+            {
+                UcKasir kasir = new UcKasir();
+                kasir.AturData(pengguna, pengaturan);
+                return kasir;
+            }
+
+            if (kunci == "shift")
+            {
+                UcShift shift = new UcShift();
+                shift.AturData(pengguna, pengaturan);
+                return shift;
+            }
+
+            if (kunci == "servis")
+            {
+                UcServis servis = new UcServis();
+                servis.AturData(pengguna, pengaturan);
+                return servis;
             }
 
             // Modul lain belum memiliki UserControl; shell menampilkan halaman sementara.
@@ -416,6 +525,20 @@ namespace OmniPos.Forms
             {
                 KeluarKarenaLogout = true;
                 Close();
+            }
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!e.Cancel && !BolehTinggalkanHalamanAktif())
+            {
+                e.Cancel = true;
+            }
+
+            if (e.Cancel)
+            {
+                KeluarKarenaLogout = false;
             }
         }
 

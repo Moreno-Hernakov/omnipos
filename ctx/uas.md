@@ -35,3 +35,78 @@ $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Curren
 ```
 
 - Uji service T-11/T-18 dijalankan pada database terpisah `db_uas_pos_bagas_test` (salinan `schema_pos.sql`) memakai harness konsol sementara; hasil akhir semua skenario lulus dan build 0 error. Smoke test WinForms juga lulus: `OnboardingWizardForm` dapat dibuka, `UcPengaturanToko.MuatData()` dan `UcPengaturanPengguna.MuatData()` memuat data tanpa pesan error. Database uji dihapus setelah pengujian.
+# ctx/uas.md — Riwayat Keputusan Lintas Sesi
+
+## Sesi 03 Des 2026 — Valencia: T-30/T-31/T-32/T-33 Laporan & Dashboard
+
+Scope tugas saya (owner **Valencia** = Modul 6 Laporan & Analitik): T-30, T-31, T-32, T-33. Permintaan user eksplisit membangun **dynamic component** untuk `UcLaporan` dan `UcDashboard`, menyesuaikan mockup `08` §11.1 (Laporan) & §11.3 (Dashboard), dan "cara pengerjaannya ada di @docs\" (baca urutan AGENTS + `06` + `07` + `08` + `03` + `04` + `05` + `02`).
+
+### Keputusan / konflik
+
+1. **"Dynamic component" vs aturan Designer.** AGENTS/`05` §Aturan Designer memerintahkan *layout di `*.Designer.cs`, kontrol statis dibuat di Designer; kode dinamis hanya item berulang*, dan *konstruktor hanya `InitializeComponent()`*. User eksplisit meminta **dynamic component**. Dipilih: membangun seluruh tata letak secara dinamis di kode (`SusunTampilan()` dipanggil konstruktor setelah `InitializeComponent()`); `*.Designer.cs` dibiarkan minimal. **Ini menyimpang dari aturan repo** dan dicatat terbuka; perlu konfirmasi owner shell/Moreno. Data tetap masuk lewat method publik `AturData(User, PengaturanAplikasi)` (bukan constructor), tetap bisa dibuka Designer. UI hanya memanggil `ReportService`/`Laporan`; tidak ada SQL/`MySqlConnection` di UI.
+2. **`UcLaporan`/`UcDashboard` sebelumnya tidak terdaftar di `.csproj`** dan file untracked. Menambahkan `<Compile Include>` + `DependentUpon`. **Tidak menyentuh `MainForm.cs`** (shared; `05` §Aturan shell: shell owner menambah `case`). Menu `laporan` & `dashboard` **sudah ada** di `MainForm.SusunMenu()`. Perlu shell owner menambah:
+   - `if (kunci == "laporan") { var u = new UcLaporan(); u.AturData(pengguna, pengaturan); return u; }`
+   - `if (kunci == "dashboard") { var u = new UcDashboard(); u.AturData(pengguna, pengaturan); return u; }`
+3. **T-30 `ReportRepository` + `ReportService`.** Query **parameterized**; **total dihitung di C#**; kontrak kolom & parameter total `06` §9.2. Jenis konstanta `penjualan`, `laba_kotor`, `mutasi_stok`, `rekap_shift`. 
+   - Penjualan: `nama_pelanggan` `COALESCE(NULLIF(...,''),'Umum')` (`06` §7.1; `07` §3.6; **Umum** not `-`). totals `jumlah_nota`,`total_subtotal`,`total_diskon`,`total_pajak`,`total_akhir`. Filter periode/cabang/kasir/status(`paid/hold/void`)/metode bayar. 
+   - Laba kotor: hanya `status='paid'`; `hpp_satuan*qty`; group per `nama_produk`; `laba=omzet-hpp`; `margin_persen`; `margin_total_persen` dari total. totals `total_omzet`,`total_hpp`,`total_laba_kotor`,`margin_total_persen`. 
+   - Mutasi stok: `masuk=arah='in'`, `keluar=arah='out'`, `saldo=stok_sesudah`; `waktu DESC, id DESC`; `nama_item` product/`material`; `satuan` `raw_materials.satuan`, **kosong untuk product** (schema `products` tidak punya satuan); `nama_user`. totals `total_masuk`,`total_keluar`. Filter periode/cabang/tipe/sumber. 
+   - Rekap shift: `shifts` `status='closed'`; `total_tunai = uang_sistem - modal_awal` (clamp ≥0; **schema `shifts` tidak punya kolom `total_tunai`**); `total_non_tunai` = sum `transactions.total_akhir` `status='paid'` `tipe_bayar<>'cash'` `shift_id`; `uang_sistem` stored; `selisih` stored; totals `total_modal_awal`,`total_uang_sistem`,`total_uang_fisik`,`total_selisih`=total_fisik−total_sistem. Filter periode(`waktu_buka`)/cabang/kasir. 
+   - **`PengaturanAplikasi` (Moreno) tidak punya `business_address`/`business_phone`.** `ReportService.AmbilIdentitasToko()` membaca `app_config` langsung via `PengaturanRepository` → `TokoInfo` untuk header PDF `06` §7.1. 
+   - **Hak akses** (`06` §4/§6, `05`): service menolak selain `super_admin`/`branch_manager`; **Branch Manager dikunci `BranchId`**; filter Cabang hanya `super_admin`+`enable_multi_branch`; Kasir rekap shift sendiri **T-24**, bukan di sini. 
+   - `waktu` inklusif sampai akhir hari: `waktu < @sampai.Date.AddDays(1)`. 
+4. **T-31 `Laporan.cs` + 4 `.frx`.** `src/OmniPos/Reports/`. Empat template `penjualan`,`laba_kotor`,`mutasi_stok`,`rekap_shift`.frx; **dibuat dari kode** `PastikanTemplate`→`BuatTemplate`, `BuatHeader`/`BuatKolom`/`BuatTotal`; tanpa designer. `PastikanTemplate` regenerate ke `Application.StartupPath\Reports`; sumber `.frx` di-commit + `<None Include="Reports\*.frx" CopyToOutputDirectory>`. 
+   - **FastReport OpenSource 2026.2.8 + `FastReport.Export.PdfSimple.PDFSimpleExport`.** A4 `PaperWidth=210 PaperHeight=297`, margin 15. Bands `ReportTitleBand`, `PageHeaderBand`, `DataHeaderBand`, `DataBand`, `ReportSummaryBand`, `PageFooterBand`. 
+   - **`RegisterData(DataTable, name)` tanpa alias**; `DataBand.DataSource = report.GetDataSource(jenis)`. 
+   - **Masalah FastReport (CS0006 `Microsoft.CSharp`)**: `report.AddReferencedAssembly(typeof(Microsoft.CSharp.RuntimeBinder.Binder).Assembly.Location)` + `typeof(System.Linq.Enumerable).Assembly.Location`, + `Assembly.Load`; **`Microsoft.CSharp`+`System.Linq` sebelum `Prepare()`** (`04` §10). 
+   - **Masalah FastReport (CS0103 `waktu`)**: objek harus ditambah via **`band.AddChild(obj)`, bukan `band.Objects.Add(obj)`**; ekspresi kolom **`[jenis.kolom]`** (atau `[kolom]` dengan `DataSource`). `page.Bands.Add`. `report.Parameters.Add(new FastReport.Data.Parameter(nama))`. 
+   - **Format di C# sebelum DataTable** (`04` §10): uang `N0` (id-ID), tanggal `dd/MM/yyyy HH:mm`, `Pelanggan=Umum`. `System.Data` tabel `typeof(string)`. `PDFSimpleExport` meraster (teks tak diselect; batasan paket). 
+   - Header identitas toko dari `app_config`; judul per jenis; periode; baris filter (`Semua`); `Dicetak`; total via param `p_total`; `Halaman [Page#] dari [TotalPages]`. 
+   - **Filter tanpa data**: satu baris `Tidak ada data untuk filter ini.` di `DataBand`; `UcLaporan` menonaktifkan Cetak PDF (`06` §5.6). 
+   - `Laporan_<jenis>_yyyyMMdd_HHmmss.pdf` folder `Laporan` samping `.exe`; **buka otomatis `Process.Start`**; `<jenis>`=nama template. 
+5. **T-32 `UcLaporan`** dynamic. Mockup §11.1. `ReportService.Ambil`. `AturData`. `MuatData`. `Laporan.Cetak`. Cetak PDF disabled kosong. 
+6. **T-33 `UcDashboard`** dynamic. Mockup §11.3. `ReportService.AmbilDashboardProdukTerlaris`. top 10. `DataGridView`. **Grafik batang GDI+** (`Panel.Paint`), **tidak menambah `System.Windows.Forms.DataVisualization` / `.csproj` reference** (keputusan 08 §13.8, hindari shared `.csproj`). USULAN periode/urutan/paid (`08` §11.3, §13.7). **Tidak ada tombol cetak**. 
+7. **C# 7.3, .NET Framework 4.7.2, tidak async/await, tidak LINQ berantai, uang `decimal`, tidak `double`, tidak NuGet baru, tidak generic/interface/abstract.** `using` untuk koneksi/command/reader. 
+
+### Build & uji
+
+- **MSBuild** `C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe` `-t:Restore` + build: **0 error** (0 warning). 
+- DB lokal `database\setup.ps1` (schema+seed) → `db_uas_pos`, MariaDB/MySQL 127.0.0.1:3306. 
+- **Diuji via console harness (sementara, tidak di-commit)**: `ReportService` real DB — `AmbilIdentitasToko`, `AmbilCabang`, `AmbilKasir`, Mutasi stok 15 baris total_masuk=77455, Penjualan kosong + berisi, Laba kotor, Rekap shift, Dashboard; `Laporan.BuatTemplate` 4 `.frx`; **`Laporan.Cetak` PDF `mutasi_stok` & `penjualan` (kosong & berisi) berhasil** (`PDFSimpleExport`, `Microsoft.CSharp`). Sampel data dipasang lalu **dibersihkan**. 
+- **Belum**: menjalankan WinForms app penuh + visual PDF/UI verification + **tidak menandai `✅`** (AGENTS: tidak klaim selesai tanpa build+uji; 02-TASKS catatan). **Tidak menjalankan `tools/github-mcp/sync-tasks.ps1`** (GitHub token/issue tidak tersedia); `docs/02-TASKS.md` diperbarui manual catatan tapi status `⬜`. 
+
+### File
+
+- `src/OmniPos/Models/{LaporanFilter,LaporanHasil,Cabang,ProdukTerlaris,TokoInfo}.cs`
+- `src/OmniPos/Repositories/ReportRepository.cs`
+- `src/OmniPos/Services/ReportService.cs`
+- `src/OmniPos/Reports/Laporan.cs` + `Reports/{penjualan,laba_kotor,mutasi_stok,rekap_shift}.frx`
+- `src/OmniPos/Controls/UcLaporan.{cs,Designer.cs}`, `src/OmniPos/Controls/UcDashboard.{cs,Designer.cs}`
+- `src/OmniPos/OmniPos.csproj` (menambah `<Compile>` + `Reports\*.frx`; tidak mengubah `MainForm`, `KoneksiDB`, `App.config`, schema, `docs/06`). 
+
+---
+
+## Sesi 06 Des 2026 — Valencia: verifikasi UI + PDF T-30–T-33
+
+### Perbaikan
+
+1. **Layout filter `UcLaporan`**: `TableLayoutPanel` 12 kolom; filter tambahan (Metode bayar / Tipe item / Sumber) di-host satu `FlowLayoutPanel` agar tidak saling menimpa; tinggi kartu filter kembali normal.
+2. **Urutan kolom grid**: `DataGridView` mempertahankan `DisplayIndex` lama saat `DataSource` berganti jenis laporan. `AturFormatKolom()` sekarang menetapkan `kolom.DisplayIndex = i` sesuai kontrak 06 §9.2. Kasus Rekap: `Status` kembali di kolom terakhir.
+3. **PDF**: semua ukuran memakai mm; `DataBand.CanGrow=false` + tinggi baris tetap (7 mm; Mutasi 11 mm) agar footer/total tidak tumpang tindih; header toko/periode/filter berulang tiap halaman; `DoublePass=true` untuk `TotalPages`; band total `BorderLines.All` menutup bingkai.
+4. **`.frx` sumber** diregenerasi dari `Laporan.BuatTemplate` (sebelumnya 03 Des, sudah stale). Runtime tetap meregenerasi ke `Application.StartupPath\Reports`; file sumber hanya referensi/inspeksi.
+
+### Uji
+
+- Build `src/OmniPos/OmniPos.csproj`: **0 error**.
+- Harness sementara (tidak di-commit): app WinForms lewat `MainForm`, login asli `admin`/`manager1`.
+  - Penjualan/Laba/Mutasi/Rekap: admin 16/9/6/2 baris, manager1 14/9/4/1 baris (hanya cabangnya).
+  - Filter Cabang manager1 `Enabled=false`; akun `cashier` ditolak `InvalidOperationException`.
+- Dashboard: admin 9 produk skala 6; manager1 9 produk skala 4; urutan Jumlah terjual/Omzet berfungsi; cabang manager terkunci.
+- PDF keempat jenis diekspor dan diperiksa visual: A4 15 mm, bingkai penuh, header toko/periode/filter, header kolom, baris total, footer `Halaman n dari m` (Mutasi 2 halaman).
+- Status T-30..T-33 di `docs/02-TASKS.md` → `✅`; issue GitHub #19–#22 ditutup lewat `tools/github-mcp/sync-tasks.ps1 -Direction toGitHub` (cek akhir: semua sinkron).
+
+### Catatan
+
+- Deviasi *dynamic component* (`SusunTampilan()` di kode, bukan Designer) tetap terbuka; perlu konfirmasi owner shell.
+- `PDFSimpleExport` meraster halaman; teks PDF tidak bisa diselect.
+- `UcDashboard` mengambil data lewat `ReportService`; tidak ada SQL/koneksi di UI.

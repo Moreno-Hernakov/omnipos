@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)'==''">Debug</Configuration>
+    <Platform Condition="'$(Platform)'==''">AnyCPU</Platform>
+    <ProjectGuid>{33F09081-BD84-4619-A371-8371B7CFA10D}</ProjectGuid>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>InventoryChecks</RootNamespace>
+    <AssemblyName>InventoryChecks</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <LangVersion>7.3</LangVersion>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <IntermediateOutputPath>obj\$(Configuration)\</IntermediateOutputPath>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
+    <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Configuration" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+    <Reference Include="MySql.Data">
+      <HintPath>..\..\src\OmniPos\bin\$(Configuration)\MySql.Data.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <ProjectReference Include="..\..\src\OmniPos\OmniPos.csproj">
+      <Project>{6C1A4E7B-2D3F-4A58-9C61-8B0E5F2A7D93}</Project>
+      <Name>OmniPos</Name>
+    </ProjectReference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="IntegrationChecks.cs" />
+    <Compile Include="RaymondChecks.cs" />
+    <Compile Include="RaymondRepairChecks.cs" />
+    <Compile Include="TestSupport.cs" />
+    <Compile Include="MigrationChecks.cs" />
+    <Compile Include="StockChecks.cs" />
+    <Compile Include="MasterIntegrationChecks.cs" />
+    <Compile Include="TransferChecks.cs" />
+    <Compile Include="ProductCatalogChecks.cs" />
+    <Compile Include="CatalogMigrationChecks.cs" />
+    <Compile Include="HistoryChecks.cs" />
+    <Compile Include="UiChecks.cs" />
+    <Compile Include="ProcessChecks.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

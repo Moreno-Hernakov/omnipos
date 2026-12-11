@@ -7,5 +7,10 @@ namespace OmniPos.Models
         public string Alamat { get; set; }
         public string NoTelp { get; set; }
         public bool IsPusat { get; set; }
+
+        public override string ToString()
+        {
+            return NamaCabang ?? string.Empty;
+        }
     }
 }
