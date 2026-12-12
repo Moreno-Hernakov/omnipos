@@ -9,6 +9,8 @@ namespace OmniPos.Controls
 {
     public partial class UcBahanBaku : UserControl
     {
+        private const decimal BatasMaksimalHarga = 9999999999m;
+        private const decimal BatasMaksimalStokMin = 99999999.99m;
         private readonly RecipeService recipeService = new RecipeService();
         private User pengguna;
         private List<BahanBaku> daftarBahan = new List<BahanBaku>();
@@ -185,8 +187,8 @@ namespace OmniPos.Controls
             {
                 comboBoxSatuan.SelectedIndex = 0;
             }
-            numericUpDownHargaBeli.Value = 0m;
-            numericUpDownStokMin.Value = 5m;
+            AturNilaiNumeric(numericUpDownHargaBeli, 0m, BatasMaksimalHarga, true);
+            AturNilaiNumeric(numericUpDownStokMin, 5m, BatasMaksimalStokMin, false);
             buttonHapus.Enabled = false;
             labelPesan.Text = "";
 
@@ -275,27 +277,33 @@ namespace OmniPos.Controls
                 comboBoxSatuan.SelectedIndex = 0;
             }
 
-            numericUpDownHargaBeli.Value = BatasiNilaiNumeric(numericUpDownHargaBeli, terpilih.HargaBeliSatuan);
-            numericUpDownStokMin.Value = BatasiNilaiNumeric(numericUpDownStokMin, terpilih.StokMinimum);
+            AturNilaiNumeric(numericUpDownHargaBeli, terpilih.HargaBeliSatuan, BatasMaksimalHarga, true);
+            AturNilaiNumeric(numericUpDownStokMin, terpilih.StokMinimum, BatasMaksimalStokMin, false);
             buttonHapus.Enabled = true;
             labelPesan.Text = "";
 
             PerbaruiLabelStokSaatIni();
         }
 
-        private decimal BatasiNilaiNumeric(NumericUpDown kontrol, decimal nilai)
+        private void AturNilaiNumeric(NumericUpDown kontrol, decimal nilai, decimal batasMaksimalDefault, bool sesuaikanDesimal)
         {
-            if (nilai < kontrol.Minimum)
+            kontrol.Minimum = nilai < 0m ? nilai : 0m;
+            kontrol.Maximum = nilai > batasMaksimalDefault ? nilai : batasMaksimalDefault;
+
+            if (sesuaikanDesimal)
             {
-                return kontrol.Minimum;
+                if (nilai != decimal.Truncate(nilai))
+                {
+                    int skala = (decimal.GetBits(nilai)[3] >> 16) & 0x7F;
+                    kontrol.DecimalPlaces = Math.Min(Math.Max(2, skala), 4);
+                }
+                else
+                {
+                    kontrol.DecimalPlaces = 0;
+                }
             }
 
-            if (nilai > kontrol.Maximum)
-            {
-                return kontrol.Maximum;
-            }
-
-            return nilai;
+            kontrol.Value = nilai;
         }
 
         private void comboBoxCabang_SelectedIndexChanged(object sender, EventArgs e)

@@ -534,8 +534,8 @@ namespace OmniPos.Controls
             0});
             this.numericUpDownHarga.Location = new System.Drawing.Point(126, 6);
             this.numericUpDownHarga.Maximum = new decimal(new int[] {
-            999999999,
-            0,
+            1410065407,
+            2,
             0,
             0});
             this.numericUpDownHarga.Name = "numericUpDownHarga";
@@ -624,8 +624,8 @@ namespace OmniPos.Controls
             0});
             this.numericUpDownHpp.Location = new System.Drawing.Point(126, 6);
             this.numericUpDownHpp.Maximum = new decimal(new int[] {
-            999999999,
-            0,
+            1410065407,
+            2,
             0,
             0});
             this.numericUpDownHpp.Name = "numericUpDownHpp";

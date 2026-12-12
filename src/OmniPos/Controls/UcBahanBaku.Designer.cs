@@ -327,10 +327,10 @@ namespace OmniPos.Controls
             this.numericUpDownStokMin.Font = new System.Drawing.Font("Segoe UI", 9.5F);
             this.numericUpDownStokMin.Location = new System.Drawing.Point(122, 8);
             this.numericUpDownStokMin.Maximum = new decimal(new int[] {
-            999999999,
+            1410065407,
+            2,
             0,
-            0,
-            0});
+            131072});
             this.numericUpDownStokMin.Name = "numericUpDownStokMin";
             this.numericUpDownStokMin.Size = new System.Drawing.Size(324, 29);
             this.numericUpDownStokMin.TabIndex = 1;
@@ -448,8 +448,8 @@ namespace OmniPos.Controls
             0});
             this.numericUpDownHargaBeli.Location = new System.Drawing.Point(144, 8);
             this.numericUpDownHargaBeli.Maximum = new decimal(new int[] {
-            999999999,
-            0,
+            1410065407,
+            2,
             0,
             0});
             this.numericUpDownHargaBeli.Name = "numericUpDownHargaBeli";

@@ -9,6 +9,7 @@ namespace OmniPos.Controls
 {
     public partial class UcMasterProduk : UserControl
     {
+        private const decimal BatasMaksimalHarga = 9999999999m;
         private readonly MasterProdukService masterProdukService = new MasterProdukService();
         private User pengguna;
         private PengaturanAplikasi pengaturan = new PengaturanAplikasi();
@@ -289,8 +290,8 @@ namespace OmniPos.Controls
                 comboBoxTipe.SelectedIndex = 0;
             }
 
-            numericUpDownHarga.Value = 0m;
-            numericUpDownHpp.Value = 0m;
+            AturNilaiNumeric(numericUpDownHarga, 0m, BatasMaksimalHarga, true);
+            AturNilaiNumeric(numericUpDownHpp, 0m, BatasMaksimalHarga, true);
             checkBoxAktif.Checked = true;
             buttonNonaktifkan.Text = "Nonaktifkan";
             buttonNonaktifkan.Enabled = false;
@@ -385,8 +386,8 @@ namespace OmniPos.Controls
             textBoxNama.Text = terpilih.NamaProduk;
             comboBoxKategori.SelectedValue = terpilih.CategoryId.HasValue ? terpilih.CategoryId.Value : 0;
             comboBoxTipe.SelectedItem = terpilih.Tipe;
-            numericUpDownHarga.Value = BatasiNilaiNumeric(numericUpDownHarga, terpilih.HargaJual);
-            numericUpDownHpp.Value = BatasiNilaiNumeric(numericUpDownHpp, terpilih.HppManual);
+            AturNilaiNumeric(numericUpDownHarga, terpilih.HargaJual, BatasMaksimalHarga, true);
+            AturNilaiNumeric(numericUpDownHpp, terpilih.HppManual, BatasMaksimalHarga, true);
             checkBoxAktif.Checked = terpilih.IsActive;
 
             buttonNonaktifkan.Enabled = true;
@@ -396,19 +397,25 @@ namespace OmniPos.Controls
             PerbaruiKontrolMenurutTipe(terpilih.Stok);
         }
 
-        private decimal BatasiNilaiNumeric(NumericUpDown kontrol, decimal nilai)
+        private void AturNilaiNumeric(NumericUpDown kontrol, decimal nilai, decimal batasMaksimalDefault, bool sesuaikanDesimal)
         {
-            if (nilai < kontrol.Minimum)
+            kontrol.Minimum = nilai < 0m ? nilai : 0m;
+            kontrol.Maximum = nilai > batasMaksimalDefault ? nilai : batasMaksimalDefault;
+
+            if (sesuaikanDesimal)
             {
-                return kontrol.Minimum;
+                if (nilai != decimal.Truncate(nilai))
+                {
+                    int skala = (decimal.GetBits(nilai)[3] >> 16) & 0x7F;
+                    kontrol.DecimalPlaces = Math.Min(Math.Max(2, skala), 4);
+                }
+                else
+                {
+                    kontrol.DecimalPlaces = 0;
+                }
             }
 
-            if (nilai > kontrol.Maximum)
-            {
-                return kontrol.Maximum;
-            }
-
-            return nilai;
+            kontrol.Value = nilai;
         }
 
         private void comboBoxTipe_SelectedIndexChanged(object sender, EventArgs e)

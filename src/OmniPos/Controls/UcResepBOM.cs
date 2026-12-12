@@ -16,12 +16,14 @@ namespace OmniPos.Controls
         private List<ResepItem> resepAktif = new List<ResepItem>();
         private Produk menuTerpilih;
         private bool sedangMemuat;
+        private bool resepBerhasilDimuat;
 
         public UcResepBOM()
         {
             InitializeComponent();
             SiapkanKolomGridMenu();
             SiapkanKolomGridResep();
+            KosongkanEditorResep();
         }
 
         public void AturData(User pengguna, PengaturanAplikasi pengaturan)
@@ -193,6 +195,7 @@ namespace OmniPos.Controls
             int branchId = AmbilBranchTerpilihId();
             if (branchId <= 0)
             {
+                KosongkanEditorResep();
                 return;
             }
 
@@ -208,6 +211,7 @@ namespace OmniPos.Controls
             {
                 TampilkanPesan(ex.Message, false);
                 daftarMenu = new List<Produk>();
+                dataGridViewMenu.DataSource = null;
             }
             finally
             {
@@ -234,14 +238,24 @@ namespace OmniPos.Controls
                 }
             }
 
-            dataGridViewMenu.ClearSelection();
-            dataGridViewMenu.Rows[targetIndex].Selected = true;
+            sedangMemuat = true;
+            try
+            {
+                dataGridViewMenu.ClearSelection();
+                dataGridViewMenu.Rows[targetIndex].Selected = true;
+            }
+            finally
+            {
+                sedangMemuat = false;
+            }
+
             MuatResepUntukMenuTerpilih();
         }
 
         private void KosongkanEditorResep()
         {
             menuTerpilih = null;
+            resepBerhasilDimuat = false;
             resepAktif = new List<ResepItem>();
             labelJudulResep.Text = "Resep: (belum ada menu F&B)";
             labelHargaJualNilai.Text = "Rp 0";
@@ -250,6 +264,16 @@ namespace OmniPos.Controls
             buttonHapusBaris.Enabled = false;
             buttonSimpanResep.Enabled = false;
             PerbaruiGridResep();
+        }
+
+        private void dataGridViewMenu_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (sedangMemuat || e.RowIndex < 0 || resepBerhasilDimuat)
+            {
+                return;
+            }
+
+            MuatResepUntukMenuTerpilih();
         }
 
         private void dataGridViewMenu_SelectionChanged(object sender, EventArgs e)
@@ -276,16 +300,21 @@ namespace OmniPos.Controls
             }
 
             menuTerpilih = terpilih;
+            resepBerhasilDimuat = false;
             labelJudulResep.Text = "Resep: " + terpilih.NamaProduk;
             labelHargaJualNilai.Text = "Rp " + terpilih.HargaJual.ToString("N0");
-            buttonTambahBahan.Enabled = masterBahan.Count > 0;
-            buttonHapusBaris.Enabled = true;
-            buttonSimpanResep.Enabled = true;
+            buttonTambahBahan.Enabled = false;
+            buttonHapusBaris.Enabled = false;
+            buttonSimpanResep.Enabled = false;
             labelPesan.Text = "";
 
             try
             {
                 resepAktif = recipeService.AmbilResepProduk(pengguna, terpilih.Id);
+                resepBerhasilDimuat = true;
+                buttonTambahBahan.Enabled = masterBahan.Count > 0;
+                buttonHapusBaris.Enabled = true;
+                buttonSimpanResep.Enabled = true;
             }
             catch (InvalidOperationException ex)
             {
@@ -328,9 +357,9 @@ namespace OmniPos.Controls
 
         private void buttonTambahBahan_Click(object sender, EventArgs e)
         {
-            if (menuTerpilih == null)
+            if (menuTerpilih == null || !resepBerhasilDimuat)
             {
-                TampilkanPesan("Pilih menu F&B terlebih dahulu.", false);
+                TampilkanPesan("Pilih menu F&B dan pastikan resep berhasil dimuat terlebih dahulu.", false);
                 return;
             }
 
@@ -382,7 +411,7 @@ namespace OmniPos.Controls
 
         private void buttonHapusBaris_Click(object sender, EventArgs e)
         {
-            if (menuTerpilih == null || dataGridViewResep.SelectedRows.Count == 0)
+            if (menuTerpilih == null || !resepBerhasilDimuat || dataGridViewResep.SelectedRows.Count == 0)
             {
                 TampilkanPesan("Pilih baris bahan yang ingin dihapus dari resep.", false);
                 return;
@@ -401,7 +430,7 @@ namespace OmniPos.Controls
 
         private void buttonSimpanResep_Click(object sender, EventArgs e)
         {
-            if (pengguna == null || menuTerpilih == null)
+            if (pengguna == null || menuTerpilih == null || !resepBerhasilDimuat)
             {
                 return;
             }

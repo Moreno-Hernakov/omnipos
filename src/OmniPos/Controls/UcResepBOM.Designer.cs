@@ -183,6 +183,7 @@ namespace OmniPos.Controls
             this.dataGridViewMenu.SelectionMode = System.Windows.Forms.DataGridViewSelectionMode.FullRowSelect;
             this.dataGridViewMenu.Size = new System.Drawing.Size(344, 506);
             this.dataGridViewMenu.TabIndex = 1;
+            this.dataGridViewMenu.CellClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dataGridViewMenu_CellClick);
             this.dataGridViewMenu.SelectionChanged += new System.EventHandler(this.dataGridViewMenu_SelectionChanged);
             // 
             // labelCatatanMenu
