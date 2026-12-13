@@ -82,15 +82,23 @@ namespace OmniPos.Repositories
         public DataTable AmbilLabaKotorBaris(DateTime dari, DateTime sampaiAkhir, int? branchId)
         {
             DataTable tabel = new DataTable();
+            tabel.Columns.Add("product_id", typeof(int));
+            tabel.Columns.Add("kode_item", typeof(string));
             tabel.Columns.Add("nama_produk", typeof(string));
             tabel.Columns.Add("nama_kategori", typeof(string));
             tabel.Columns.Add("qty", typeof(decimal));
             tabel.Columns.Add("omzet", typeof(decimal));
             tabel.Columns.Add("hpp", typeof(decimal));
 
+            // Omzet per baris = subtotal baris dikurangi porsi diskon header yang proporsional.
+            // Pajak tidak pernah masuk omzet (06 §9.2). Diskon dialokasikan agar total omzet
+            // seluruh baris sama dengan dpp header (subtotal - diskon).
             const string query =
-                "SELECT p.nama_produk, COALESCE(cat.nama_kategori, '') AS nama_kategori, " +
-                "td.qty, td.subtotal AS omzet, (td.hpp_satuan * td.qty) AS hpp " +
+                "SELECT td.product_id, p.kode_item, p.nama_produk, " +
+                "COALESCE(cat.nama_kategori, '') AS nama_kategori, td.qty, " +
+                "td.subtotal - CASE WHEN t.subtotal > 0 " +
+                "THEN (t.diskon * td.subtotal / t.subtotal) ELSE 0 END AS omzet, " +
+                "(td.hpp_satuan * td.qty) AS hpp " +
                 "FROM transaction_details td " +
                 "JOIN transactions t ON t.id = td.transaction_id " +
                 "JOIN products p ON p.id = td.product_id " +
@@ -113,6 +121,8 @@ namespace OmniPos.Repositories
                     while (pembaca.Read())
                     {
                         DataRow baris = tabel.NewRow();
+                        baris["product_id"] = pembaca.GetInt32(pembaca.GetOrdinal("product_id"));
+                        baris["kode_item"] = BacaTeks(pembaca, "kode_item");
                         baris["nama_produk"] = BacaTeks(pembaca, "nama_produk");
                         baris["nama_kategori"] = BacaTeks(pembaca, "nama_kategori");
                         baris["qty"] = BacaDesimal(pembaca, "qty");
@@ -318,15 +328,17 @@ namespace OmniPos.Repositories
             string kolomUrut = urutan == "omzet" ? "omzet" : "qty_terjual";
 
             string query =
-                "SELECT p.nama_produk, SUM(td.qty) AS qty_terjual, SUM(td.subtotal) AS omzet " +
+                "SELECT td.product_id, p.kode_item, p.nama_produk, SUM(td.qty) AS qty_terjual, " +
+                "ROUND(SUM(td.subtotal - CASE WHEN t.subtotal > 0 " +
+                "THEN (t.diskon * td.subtotal / t.subtotal) ELSE 0 END), 2) AS omzet " +
                 "FROM transaction_details td " +
                 "JOIN transactions t ON t.id = td.transaction_id " +
                 "JOIN products p ON p.id = td.product_id " +
                 "WHERE t.status = 'paid' " +
                 "AND t.waktu >= @dari AND t.waktu < @sampai " +
                 "AND (@branchId IS NULL OR t.branch_id = @branchId) " +
-                "GROUP BY p.nama_produk " +
-                "ORDER BY " + kolomUrut + " DESC, p.nama_produk ASC " +
+                "GROUP BY td.product_id, p.nama_produk, p.kode_item " +
+                "ORDER BY " + kolomUrut + " DESC, p.nama_produk ASC, p.kode_item ASC " +
                 "LIMIT @batas";
 
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
@@ -346,6 +358,7 @@ namespace OmniPos.Repositories
                         hasil.Add(new ProdukTerlaris
                         {
                             NamaProduk = BacaTeks(pembaca, "nama_produk"),
+                            KodeItem = BacaTeks(pembaca, "kode_item"),
                             QtyTerjual = BacaDesimal(pembaca, "qty_terjual"),
                             Omzet = BacaDesimal(pembaca, "omzet")
                         });
@@ -393,10 +406,15 @@ namespace OmniPos.Repositories
         {
             List<User> hasil = new List<User>();
 
+            // Kasir nonaktif tetap ditampilkan bila punya riwayat transaksi/shift,
+            // supaya laporan historis tidak kehilangan filter kasir (Valen, minor).
             const string query =
-                "SELECT id, branch_id, username, nama_lengkap, role, is_active FROM users " +
-                "WHERE is_active = 1 AND (@branchId IS NULL OR branch_id = @branchId) " +
-                "ORDER BY nama_lengkap ASC";
+                "SELECT u.id, u.branch_id, u.username, u.nama_lengkap, u.role, u.is_active FROM users u " +
+                "WHERE (@branchId IS NULL OR u.branch_id = @branchId) " +
+                "AND (u.is_active = 1 " +
+                "OR EXISTS (SELECT 1 FROM transactions t WHERE t.user_id = u.id) " +
+                "OR EXISTS (SELECT 1 FROM shifts s WHERE s.user_id = u.id)) " +
+                "ORDER BY u.nama_lengkap ASC";
 
             using (MySqlConnection koneksi = KoneksiDB.GetConnection())
             using (MySqlCommand perintah = new MySqlCommand(query, koneksi))

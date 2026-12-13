@@ -5,6 +5,7 @@ namespace OmniPos.Models
     {
         public int No { get; set; }
         public string NamaProduk { get; set; }
+        public string KodeItem { get; set; }
         public decimal QtyTerjual { get; set; }
         public decimal Omzet { get; set; }
     }
