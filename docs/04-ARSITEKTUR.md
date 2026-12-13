@@ -20,7 +20,7 @@ Jangan menambah NuGet, library, atau pola arsitektur baru tanpa persetujuan. Lar
 ```text
 src/OmniPos/
 ├── Forms/           # Jendela: LoginForm, MainForm, OnboardingWizardForm
-├── Controls/        # Halaman UserControl: UcBeranda, UcKasir, UcInventaris, ...
+├── Controls/        # Halaman UserControl: UcBeranda, UcKasir, UcStokMasuk, UcStokOpname, UcTransferStok, UcRiwayatMutasi, ...
 ├── Services/        # Logika bisnis: AuthService, PengaturanService, TransactionService, ...
 ├── Repositories/    # Akses database: KoneksiDB, UserRepository, ...
 ├── Models/          # Kelas data: User, PengaturanAplikasi, ...
@@ -65,7 +65,9 @@ Alur satu arah: **UI → Service → Repository → Database**. Jangan melompati
 
 ### 4.3 Memuat Halaman
 
-`MainForm_Load` memuat `app_config` lewat `PengaturanService`, menampilkan identitas, menyusun menu, lalu membuka Beranda. Setiap klik menu membuat `UserControl` baru lewat `BuatHalaman()`, membuang halaman lama, dan memasang halaman baru di `panelKonten`. Detail shell ada di `05-UI-SHELL.md`.
+`MainForm_Load` memuat `app_config` lewat `PengaturanService`, menampilkan identitas, menyusun menu, lalu membuka Beranda. Setiap klik menu membuat `UserControl` baru lewat `BuatHalaman()`, membuang halaman lama, dan memasang halaman baru di `panelKonten`. Dispatch satu kunci satu class: empat menu inventaris langsung membuat `UcStokMasuk`, `UcStokOpname`, `UcTransferStok`, atau `UcRiwayatMutasi` lalu memanggil `AturData`, tanpa host bersama atau tab internal.
+
+Sebelum navigasi, logout, atau tutup jendela, `MainForm.BolehTinggalkanHalamanAktif()` memanggil `BolehTinggalkanHalaman()` hanya pada tiga halaman tulis (`UcStokMasuk`, `UcStokOpname`, `UcTransferStok`); `UcRiwayatMutasi` read-only dan selalu dianggap boleh. Detail shell ada di `05-UI-SHELL.md`.
 
 ## 5. Koneksi Database
 
@@ -134,9 +136,14 @@ Contoh pola service: `AuthService.Login` mengembalikan `HasilLogin` dengan `Berh
 - Operasi multi-tabel wajib `MySqlTransaction` dan `rollback` saat gagal.
 - Transaksi penjualan membungkus header nota, detail nota, dan pemotongan stok dalam satu transaksi.
 - Setiap perubahan stok wajib menulis `stock_movements` dengan `stok_sebelum` dan `stok_sesudah` pada transaksi yang sama.
-- Sumber mutasi harus jelas: penjualan, restock, opname, transfer, atau void.
+- Sumber mutasi harus jelas: penjualan, restock, opname, transfer masuk/keluar, pembatalan transfer (`transfer_cancel`), atau void penjualan.
 - Batas modul: `TransactionService` menangani mutasi penjualan/hold/void; `InventoryService` menangani restock/opname/transfer. Tidak saling memanggil kode, hanya berbagi tabel `stock_movements`.
-- Uji kasus sukses dan kasus gagal/rollback.
+- `InventoryService` memiliki satu koneksi/transaksi per aksi. Repository menerima koneksi/transaksi caller dan tidak commit sendiri. Penguncian: konfigurasi yang relevan, cabang menurut ID naik, header transfer bila ada, master bahan saat harga berubah, lalu saldo menurut tipe/cabang/item. Saldo dibaca `FOR UPDATE`; update status transfer harus masih `pending`.
+- `RecipeService.HitungUlangHppBahan(koneksi, transaksi, rawMaterialId)` adalah integrasi terbatas restock harga: hitung ulang seluruh komponen resep menu terkait lintas cabang, bulatkan total sekali AwayFromZero 2 desimal, tanpa koneksi/commit sendiri atau mengubah snapshot nota. Dipanggil hanya saat F&B+BOM tersimpan aktif. CRUD/resep UI tetap T-14.
+- Writer produk, resep, dan harga/hapus bahan memvalidasi pengguna/flag aktual dalam transaksi ReadCommitted melalui gate konfigurasi/pengguna yang sama dengan inventaris, sebelum lock cabang/bahan/produk. Gate existing menserialisasi writer terkait; ini pilihan konsistensi, bukan peningkatan throughput. Service memiliki transaksi; ResepRepository menyimpan query resep/HPP tanpa commit. Save master F&B+BOM tidak menyertakan kolom HPP pada UPDATE.
+- Transfer retail memakai `BarisKirimTransfer` tanpa ID tujuan dari caller; service membentuk detail terselesaikan dengan produk tujuan dan snapshot katalog dalam transaksi kirim. Writer master mengunci katalog sebelum produk; terima memeriksa identitas kedua produk terhadap snapshot tanpa bergantung status aktif setelah dispatch. Pembatalan tetap memulihkan ledger asal tanpa mewajibkan identitas target sah. Migrasi001 membaca fixture16tabel beku; migrasi002 menguji kontrak17tabel secara terpisah.
+- Writer profil, cabang, dan pengguna memakai transaksi ReadCommitted dan gate empat flag yang sama dengan inventaris (`enable_fnb`, `enable_multi_branch`, `enable_recipe_bom`, `enable_retail`, urut `setting_key`) sebelum lock lain. Setelah gate: kunci cabang yang akan diubah/direferensikan, lalu akun pelaku, target pengguna, dan himpunan Super Admin aktif bila diperlukan. Lookup akun terkunci tidak melakukan JOIN ke cabang. Ini mempertahankan otorisasi sampai commit, menserialisasi pencabutan antar-admin, dan menghindari inversi dengan checkout/FK cabang-pengguna; bukan retry atas deadlock.
+- Writer transaksi/master yang berbagi saldo/resep wajib memakai protokol penguncian kompatibel. Uji sukses, gagal/rollback, opname basi, proses ulang terminal, dan konkurensi. Seeder hanya fixture awal; bukan pengganti rekalkulasi runtime.
 
 ## 8. Gaya Kode
 

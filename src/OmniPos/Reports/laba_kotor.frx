@@ -1,0 +1,50 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Report ScriptLanguage="CSharp" ReferencedAssemblies="System.dll&#13;&#10;System.Drawing.dll&#13;&#10;System.Data.dll&#13;&#10;System.Xml.dll&#13;&#10;FastReport.Compat.dll&#13;&#10;System.Windows.Forms.dll&#13;&#10;C:\Windows\Microsoft.Net\assembly\GAC_MSIL\Microsoft.CSharp\v4.0_4.0.0.0__b03f5f7f11d50a3a\Microsoft.CSharp.dll&#13;&#10;C:\Windows\Microsoft.Net\assembly\GAC_MSIL\System.Core\v4.0_4.0.0.0__b77a5c561934e089\System.Core.dll" ReportInfo.Created="12/06/2026 19:04:37" ReportInfo.Modified="12/06/2026 19:04:37" ReportInfo.CreatorVersion="2026.2.8.0">
+  <Dictionary>
+    <Parameter Name="p_nama_toko" DataType="System.String" AsString=""/>
+    <Parameter Name="p_alamat_toko" DataType="System.String" AsString=""/>
+    <Parameter Name="p_telepon_toko" DataType="System.String" AsString=""/>
+    <Parameter Name="p_judul" DataType="System.String" AsString=""/>
+    <Parameter Name="p_periode" DataType="System.String" AsString=""/>
+    <Parameter Name="p_filter" DataType="System.String" AsString=""/>
+    <Parameter Name="p_dicetak" DataType="System.String" AsString=""/>
+    <Parameter Name="p_total" DataType="System.String" AsString=""/>
+  </Dictionary>
+  <ReportPage Name="Page1" LeftMargin="15" TopMargin="15" RightMargin="15" BottomMargin="15" Watermark.Font="Arial, 60pt">
+    <PageHeaderBand Name="PageHeader1" Height="79.38">
+      <TextObject Name="namaToko" Width="421.85" Height="26.46" Border.Lines="Bottom" Border.Width="0.5" Text="[p_nama_toko]" VertAlign="Center" WordWrap="false" Font="Segoe UI, 12pt, style=Bold"/>
+      <TextObject Name="judul" Left="421.85" Width="258.55" Height="26.46" Border.Lines="Bottom" Border.Width="0.5" Text="[p_judul]" HorzAlign="Right" VertAlign="Center" WordWrap="false" Font="Segoe UI, 12pt, style=Bold"/>
+      <TextObject Name="alamatToko" Top="26.46" Width="421.85" Height="17.01" Border.Lines="Bottom" Border.Width="0.5" Text="[p_alamat_toko]" VertAlign="Center" WordWrap="false" Font="Segoe UI, 7pt"/>
+      <TextObject Name="periode" Left="421.85" Top="26.46" Width="258.55" Height="17.01" Border.Lines="Bottom" Border.Width="0.5" Text="[p_periode]" HorzAlign="Right" VertAlign="Center" WordWrap="false" Font="Segoe UI, 7pt"/>
+      <TextObject Name="teleponToko" Top="43.47" Width="421.85" Height="17.01" Border.Lines="Bottom" Border.Width="0.5" Text="[p_telepon_toko]" VertAlign="Center" WordWrap="false" Font="Segoe UI, 7pt"/>
+      <TextObject Name="dicetak" Left="421.85" Top="43.47" Width="258.55" Height="17.01" Border.Lines="Bottom" Border.Width="0.5" Text="Dicetak [p_dicetak]" HorzAlign="Right" VertAlign="Center" WordWrap="false" Font="Segoe UI, 7pt"/>
+      <TextObject Name="filter" Top="60.48" Width="680.4" Height="18.9" Border.Lines="Bottom" Border.Width="0.5" Text="[p_filter]" VertAlign="Center" WordWrap="false" Font="Segoe UI, 7pt"/>
+      <TextObject Name="bingkaiHeader" Width="680.4" Height="79.38" Border.Lines="Left, Right, Top" Border.Width="0.5" Font="Arial, 10pt"/>
+    </PageHeaderBand>
+    <DataBand Name="Data1" Height="26.46">
+      <TextObject Name="data_0" Width="189" Height="26.46" Border.Lines="All" Border.Width="0.5" Text="[laba_kotor.nama_produk]" VertAlign="Center" Font="Segoe UI, 7pt"/>
+      <TextObject Name="data_1" Left="189" Width="105.84" Height="26.46" Border.Lines="All" Border.Width="0.5" Text="[laba_kotor.nama_kategori]" VertAlign="Center" Font="Segoe UI, 7pt"/>
+      <TextObject Name="data_2" Left="294.84" Width="52.92" Height="26.46" Border.Lines="All" Border.Width="0.5" Text="[laba_kotor.qty_terjual]" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7pt"/>
+      <TextObject Name="data_3" Left="347.76" Width="90.72" Height="26.46" Border.Lines="All" Border.Width="0.5" Text="[laba_kotor.omzet]" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7pt"/>
+      <TextObject Name="data_4" Left="438.48" Width="90.72" Height="26.46" Border.Lines="All" Border.Width="0.5" Text="[laba_kotor.hpp]" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7pt"/>
+      <TextObject Name="data_5" Left="529.2" Width="90.72" Height="26.46" Border.Lines="All" Border.Width="0.5" Text="[laba_kotor.laba_kotor]" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7pt"/>
+      <TextObject Name="data_6" Left="619.92" Width="60.48" Height="26.46" Border.Lines="All" Border.Width="0.5" Text="[laba_kotor.margin_persen]" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7pt"/>
+      <DataHeaderBand Name="DataHeader1" Height="34.02">
+        <TextObject Name="header_0" Width="189" Height="34.02" Border.Lines="All" Border.Width="0.5" Text="Produk" VertAlign="Center" Font="Segoe UI, 7.5pt, style=Bold"/>
+        <TextObject Name="header_1" Left="189" Width="105.84" Height="34.02" Border.Lines="All" Border.Width="0.5" Text="Kategori" VertAlign="Center" Font="Segoe UI, 7.5pt, style=Bold"/>
+        <TextObject Name="header_2" Left="294.84" Width="52.92" Height="34.02" Border.Lines="All" Border.Width="0.5" Text="Qty" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7.5pt, style=Bold"/>
+        <TextObject Name="header_3" Left="347.76" Width="90.72" Height="34.02" Border.Lines="All" Border.Width="0.5" Text="Omzet" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7.5pt, style=Bold"/>
+        <TextObject Name="header_4" Left="438.48" Width="90.72" Height="34.02" Border.Lines="All" Border.Width="0.5" Text="HPP" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7.5pt, style=Bold"/>
+        <TextObject Name="header_5" Left="529.2" Width="90.72" Height="34.02" Border.Lines="All" Border.Width="0.5" Text="Laba kotor" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7.5pt, style=Bold"/>
+        <TextObject Name="header_6" Left="619.92" Width="60.48" Height="34.02" Border.Lines="All" Border.Width="0.5" Text="Margin %" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7.5pt, style=Bold"/>
+      </DataHeaderBand>
+    </DataBand>
+    <ReportSummaryBand Name="ReportSummary1" Height="34.02" CanGrow="true">
+      <TextObject Name="total" Width="680.4" Height="34.02" Border.Lines="All" Border.Width="0.5" CanGrow="true" Text="[p_total]" VertAlign="Center" Font="Segoe UI, 7.5pt, style=Bold" Clip="false"/>
+    </ReportSummaryBand>
+    <PageFooterBand Name="PageFooter1" Height="26.46" PrintOnBottom="true">
+      <TextObject Name="bingkaiFooter" Width="680.4" Height="26.46" Border.Lines="All" Border.Width="0.5" Font="Arial, 10pt"/>
+      <TextObject Name="halaman" Width="672.84" Height="26.46" Text="Halaman [Page#] dari [TotalPages]" HorzAlign="Right" VertAlign="Center" Font="Segoe UI, 7pt"/>
+    </PageFooterBand>
+  </ReportPage>
+</Report>

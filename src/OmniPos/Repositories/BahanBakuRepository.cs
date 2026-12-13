@@ -92,166 +92,76 @@ namespace OmniPos.Repositories
             return hasil;
         }
 
-        public bool CekNamaBahanAda(string namaBahan, int excludeId)
+        public BahanBaku Ambil(MySqlConnection koneksi, MySqlTransaction transaksi, int id)
         {
-            const string query =
-                "SELECT COUNT(*) FROM raw_materials " +
-                "WHERE LOWER(nama_bahan) = LOWER(@nama) AND id <> @excludeId";
-
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
+            using (MySqlCommand perintah = new MySqlCommand(
+                "SELECT id,nama_bahan,satuan,harga_beli_satuan,stok_minimum FROM raw_materials " +
+                "WHERE id=@id FOR UPDATE", koneksi, transaksi))
             {
-                perintah.Parameters.AddWithValue("@nama", namaBahan);
-                perintah.Parameters.AddWithValue("@excludeId", excludeId);
-                koneksi.Open();
-
-                long jumlah = (long)perintah.ExecuteScalar();
-                return jumlah > 0;
-            }
-        }
-
-        public int Tambah(BahanBaku bahan)
-        {
-            const string query =
-                "INSERT INTO raw_materials (nama_bahan, satuan, harga_beli_satuan, stok_minimum) " +
-                "VALUES (@nama, @satuan, @harga, @stokMin); " +
-                "SELECT LAST_INSERT_ID();";
-
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
-            {
-                perintah.Parameters.AddWithValue("@nama", bahan.NamaBahan);
-                perintah.Parameters.AddWithValue("@satuan", bahan.Satuan);
-                perintah.Parameters.AddWithValue("@harga", bahan.HargaBeliSatuan);
-                perintah.Parameters.AddWithValue("@stokMin", bahan.StokMinimum);
-                koneksi.Open();
-
-                object hasil = perintah.ExecuteScalar();
-                return Convert.ToInt32(hasil);
-            }
-        }
-
-        // Memperbarui bahan dan menghitung ulang HPP seluruh menu yang memakainya dalam satu transaksi.
-        public int UbahDanHitungUlangHpp(BahanBaku bahan)
-        {
-            const string queryUpdateBahan =
-                "UPDATE raw_materials SET " +
-                "nama_bahan = @nama, " +
-                "satuan = @satuan, " +
-                "harga_beli_satuan = @harga, " +
-                "stok_minimum = @stokMin " +
-                "WHERE id = @id";
-
-            const string queryProdukTerkait =
-                "SELECT DISTINCT product_id FROM product_recipes WHERE raw_material_id = @id";
-
-            const string queryResepProduk =
-                "SELECT pr.takaran, rm.harga_beli_satuan " +
-                "FROM product_recipes pr " +
-                "INNER JOIN raw_materials rm ON rm.id = pr.raw_material_id " +
-                "WHERE pr.product_id = @productId";
-
-            const string queryUpdateHpp =
-                "UPDATE products SET hpp_manual = @hpp WHERE id = @productId";
-
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            {
-                koneksi.Open();
-
-                using (MySqlTransaction transaksi = koneksi.BeginTransaction())
+                perintah.Parameters.AddWithValue("@id", id);
+                using (MySqlDataReader pembaca = perintah.ExecuteReader())
                 {
-                    try
-                    {
-                        using (MySqlCommand perintah = new MySqlCommand(queryUpdateBahan, koneksi, transaksi))
-                        {
-                            perintah.Parameters.AddWithValue("@id", bahan.Id);
-                            perintah.Parameters.AddWithValue("@nama", bahan.NamaBahan);
-                            perintah.Parameters.AddWithValue("@satuan", bahan.Satuan);
-                            perintah.Parameters.AddWithValue("@harga", bahan.HargaBeliSatuan);
-                            perintah.Parameters.AddWithValue("@stokMin", bahan.StokMinimum);
-                            perintah.ExecuteNonQuery();
-                        }
-
-                        List<int> produkIds = new List<int>();
-
-                        using (MySqlCommand perintah = new MySqlCommand(queryProdukTerkait, koneksi, transaksi))
-                        {
-                            perintah.Parameters.AddWithValue("@id", bahan.Id);
-
-                            using (MySqlDataReader pembaca = perintah.ExecuteReader())
-                            {
-                                while (pembaca.Read())
-                                {
-                                    produkIds.Add(pembaca.GetInt32("product_id"));
-                                }
-                            }
-                        }
-
-                        foreach (int productId in produkIds)
-                        {
-                            decimal totalHpp = 0m;
-
-                            using (MySqlCommand perintah = new MySqlCommand(queryResepProduk, koneksi, transaksi))
-                            {
-                                perintah.Parameters.AddWithValue("@productId", productId);
-
-                                using (MySqlDataReader pembaca = perintah.ExecuteReader())
-                                {
-                                    while (pembaca.Read())
-                                    {
-                                        decimal takaran = pembaca.GetDecimal("takaran");
-                                        decimal harga = pembaca.GetDecimal("harga_beli_satuan");
-                                        totalHpp += takaran * harga;
-                                    }
-                                }
-                            }
-
-                            totalHpp = decimal.Round(totalHpp, 2);
-
-                            using (MySqlCommand perintah = new MySqlCommand(queryUpdateHpp, koneksi, transaksi))
-                            {
-                                perintah.Parameters.AddWithValue("@hpp", totalHpp);
-                                perintah.Parameters.AddWithValue("@productId", productId);
-                                perintah.ExecuteNonQuery();
-                            }
-                        }
-
-                        transaksi.Commit();
-                        return produkIds.Count;
-                    }
-                    catch
-                    {
-                        transaksi.Rollback();
-                        throw;
-                    }
+                    if (!pembaca.Read()) return null;
+                    return new BahanBaku { Id=id, NamaBahan=pembaca.GetString("nama_bahan"),
+                        Satuan=pembaca.GetString("satuan"),
+                        HargaBeliSatuan=pembaca.GetDecimal("harga_beli_satuan"),
+                        StokMinimum=pembaca.GetDecimal("stok_minimum") };
                 }
             }
         }
 
-        public bool SedangDipakaiResep(int rawMaterialId)
+        public bool CekNamaBahanAda(MySqlConnection koneksi, MySqlTransaction transaksi,
+            string nama, int excludeId)
         {
-            const string query = "SELECT COUNT(*) FROM product_recipes WHERE raw_material_id = @id";
-
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
+            using (MySqlCommand perintah = new MySqlCommand(
+                "SELECT COUNT(*) FROM raw_materials WHERE LOWER(nama_bahan)=LOWER(@nama) AND id<>@id",
+                koneksi, transaksi))
             {
-                perintah.Parameters.AddWithValue("@id", rawMaterialId);
-                koneksi.Open();
-
-                long jumlah = (long)perintah.ExecuteScalar();
-                return jumlah > 0;
+                perintah.Parameters.AddWithValue("@nama", nama);
+                perintah.Parameters.AddWithValue("@id", excludeId);
+                return Convert.ToInt32(perintah.ExecuteScalar()) > 0;
             }
         }
 
-        public void Hapus(int id)
+        public int Simpan(MySqlConnection koneksi, MySqlTransaction transaksi, BahanBaku bahan)
         {
-            const string query = "DELETE FROM raw_materials WHERE id = @id";
+            string query = bahan.Id == 0
+                ? "INSERT INTO raw_materials(nama_bahan,satuan,harga_beli_satuan,stok_minimum) " +
+                  "VALUES(@nama,@satuan,@harga,@minimum); SELECT LAST_INSERT_ID();"
+                : "UPDATE raw_materials SET nama_bahan=@nama,satuan=@satuan," +
+                  "harga_beli_satuan=@harga,stok_minimum=@minimum WHERE id=@id";
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@id", bahan.Id);
+                perintah.Parameters.AddWithValue("@nama", bahan.NamaBahan);
+                perintah.Parameters.AddWithValue("@satuan", bahan.Satuan);
+                perintah.Parameters.AddWithValue("@harga", bahan.HargaBeliSatuan);
+                perintah.Parameters.AddWithValue("@minimum", bahan.StokMinimum);
+                if (bahan.Id == 0) return Convert.ToInt32(perintah.ExecuteScalar());
+                perintah.ExecuteNonQuery();
+                return bahan.Id;
+            }
+        }
 
-            using (MySqlConnection koneksi = KoneksiDB.GetConnection())
-            using (MySqlCommand perintah = new MySqlCommand(query, koneksi))
+        public bool SudahDipakai(MySqlConnection koneksi, MySqlTransaction transaksi, int id)
+        {
+            const string query = "SELECT EXISTS(SELECT 1 FROM product_recipes WHERE raw_material_id=@id) " +
+                "OR EXISTS(SELECT 1 FROM branch_materials WHERE raw_material_id=@id AND stok<>0) " +
+                "OR EXISTS(SELECT 1 FROM stock_movements WHERE tipe_item='material' AND item_id=@id) " +
+                "OR EXISTS(SELECT 1 FROM stock_transfer_details WHERE tipe_item='material' AND item_id=@id)";
+            using (MySqlCommand perintah = new MySqlCommand(query, koneksi, transaksi))
             {
                 perintah.Parameters.AddWithValue("@id", id);
-                koneksi.Open();
+                return Convert.ToInt32(perintah.ExecuteScalar()) != 0;
+            }
+        }
+
+        public void Hapus(MySqlConnection koneksi, MySqlTransaction transaksi, int id)
+        {
+            using (MySqlCommand perintah = new MySqlCommand(
+                "DELETE FROM raw_materials WHERE id=@id", koneksi, transaksi))
+            {
+                perintah.Parameters.AddWithValue("@id", id);
                 perintah.ExecuteNonQuery();
             }
         }

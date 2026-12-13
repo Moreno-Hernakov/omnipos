@@ -395,7 +395,7 @@ Task yang sudah `✅` di dokumen langsung dibuat dalam keadaan tertutup, jadi ha
 | Rangga | FxRangga |
 | Gregorius Priyagung | gpriyagung633 |
 | Valencia | Valencia0902 |
-| Raymond | *(belum collaborator)* |
+| Raymond | Regy23 |
 
 Nama yang belum punya akses ke repo dilaporkan di akhir; issue-nya tetap dibuat tanpa assignee. Setelah akunnya ditambahkan sebagai collaborator, jalankan ulang skrip — assignee terpasang otomatis.
 

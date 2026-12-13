@@ -5,6 +5,7 @@ namespace OmniPos.Models
         public int Id { get; set; }
         public int BranchId { get; set; }
         public int? CategoryId { get; set; }
+        public int? KatalogId { get; set; }
         public string NamaKategori { get; set; }
         public string KodeItem { get; set; }
         public string NamaProduk { get; set; }

@@ -54,7 +54,10 @@ Aturan umum semua halaman:
 | §9.1 | Produk & Kategori | `UcMasterProduk` | T-13 | Rangga | SA, BM |
 | §9.2 | Bahan Baku | `UcBahanBaku` | T-14 | Rangga | SA, BM |
 | §9.3 | Resep & HPP | `UcResepBOM` | T-14 | Rangga | SA, BM |
-| §10 | Inventaris (4 tab) | `UcInventaris` | T-22 | Moreno | SA, BM |
+| §10.1 | Inventaris: Stok Masuk | `UcStokMasuk` | T-22 | Moreno | SA, BM |
+| §10.2 | Inventaris: Stok Opname | `UcStokOpname` | T-22 | Moreno | SA, BM |
+| §10.3 | Inventaris: Transfer Stok | `UcTransferStok` | T-22 | Moreno | SA, BM |
+| §10.4 | Inventaris: Riwayat Mutasi | `UcRiwayatMutasi` | T-22 | Moreno | SA, BM |
 | §11.1 | Laporan | `UcLaporan` | T-32 | Valencia | SA, BM |
 | §11.2 | Hasil cetak PDF (4 laporan) | `Laporan` (FastReport) | T-31 | Valencia | SA, BM |
 | §11.3 | Dashboard Produk Terlaris | `UcDashboard` | T-33 | Valencia | SA, BM |
@@ -643,26 +646,27 @@ Menu tampil hanya jika `enable_recipe_bom = 1`. Kiri: menu bertipe F&B. Kanan: r
 
 ---
 
-## 10. Inventaris (`UcInventaris`, T-22)
+## 10. Inventaris (T-22)
 
-Satu `UserControl` dengan `TabControl` berisi empat tab. Empat menu sidebar (Stok Masuk, Stok Opname, Transfer Stok, Riwayat Mutasi) membuka halaman yang sama; shell memilih tab awal lewat method publik (`05` §3). Tab Transfer Stok hanya ada jika `enable_multi_branch = 1`. Super Admin memilih cabang di pojok kanan atas; Branch Manager terkunci ke cabangnya.
+Empat menu sidebar membuka empat `UserControl` mandiri, bukan satu host dengan halaman internal: `UcStokMasuk` (§10.1), `UcStokOpname` (§10.2), `UcTransferStok` (§10.3), dan `UcRiwayatMutasi` (§10.4). Shell memetakan satu kunci menu langsung ke satu class halaman lewat `BuatHalaman()`, memanggil `AturData(User, PengaturanAplikasi)`, lalu memasangnya di `panelKonten` (`05` §3 dan §5). Tidak ada strip tab maupun kontrol header bersama di dalam konten.
 
-Mutasi karena penjualan, hold, dan void ditulis `TransactionService` (T-20); halaman ini menulis restock, opname, dan transfer lewat `InventoryService`. Semua memakai tabel `stock_movements` yang sama dengan `stok_sebelum` dan `stok_sesudah` (`06` §5.4).
+Setiap halaman memiliki header cabang/status sendiri: pemilih cabang di pojok kanan atas plus label status halaman yang menampilkan cabang aktif atau pesan gagal muat/penolakan. Super Admin memilih cabang; Branch Manager terkunci ke cabangnya. Menu Transfer hanya dibuat jika `enable_multi_branch = 1`; bila `UcTransferStok` tetap dibuka tanpa multi-cabang, halaman menampilkan penolakan akses dan menonaktifkan aksi transfer tanpa memanggil service transfer.
 
-Tab strip dan pilihan Cabang sama di semua gambar; hanya tab aktif yang berubah.
+Stok masuk, opname, dan transfer memiliki draft sehingga masing-masing menyediakan `BolehTinggalkanHalaman()`; shell memanggilnya lewat `BolehTinggalkanHalamanAktif()` sebelum navigasi, logout, atau tutup jendela. Riwayat mutasi read-only dan tidak punya guard.
 
-### 10.1 Tab Stok Masuk
+Mutasi karena penjualan, hold, dan void ditulis `TransactionService` (T-20); ketiga halaman tulis memakai `InventoryService`. Semua memakai tabel `stock_movements` yang sama dengan `stok_sebelum` dan `stok_sesudah` (`06` §5.4).
+
+### 10.1 Halaman Stok Masuk (`UcStokMasuk`)
 
 ```text
-+- UcInventaris - Stok Masuk ----------------------------------------------------------------------+
-| [*Stok Masuk*] [ Stok Opname ] [ Transfer Stok ] [ Riwayat Mutasi ]                              |
-| Cabang [ Pusat (HQ)        v]                                                                    |
++- UcStokMasuk - Stok Masuk -----------------------------------------------------------------------+
+| Cabang [ Pusat (HQ)        v]   Status: "Cabang: Pusat (HQ)"                                     |
 +--------------------------------------------------------------------------------------------------+
 | +- Penerimaan barang ----------------------------------------------------------------------+     |
 | | Tipe item       (o) Produk   ( ) Bahan baku                                              |     |
 | | Item            [ Roti Tawar                          v]                                 |     |
 | | Qty masuk       [ 24       ^v]  satuan bahan tampil di sini                              |     |
-| | Harga beli baru [ 0        ^v]  khusus bahan baku, opsional                              |     |
+| | [ ] Ubah harga beli [ 0,00  ^v] khusus bahan; kosong/tidak dicentang = tetap              |     |
 | | No. dokumen     [ SJ-2026-118                ]  opsional                                 |     |
 | | Keterangan      [ Kiriman supplier                               ]                       |     |
 | |                                                                                          |     |
@@ -678,16 +682,15 @@ Tab strip dan pilihan Cabang sama di semua gambar; hanya tab aktif yang berubah.
 +--------------------------------------------------------------------------------------------------+
 ```
 
-- Qty harus > 0. Stok item di cabang terpilih bertambah dan satu baris `stock_movements` (`sumber = restock`) ditulis dalam satu transaksi.
-- **Harga beli baru** hanya aktif untuk Bahan baku (produk tidak punya kolom harga beli). Kalau diisi dan berbeda, `raw_materials.harga_beli_satuan` diperbarui dan HPP menu terkait dihitung ulang (proposal §2.5).
-- No. dokumen bebas diketik (mis. nomor surat jalan); formatnya tidak diatur sistem.
+- Qty > 0; retail bulat, bahan maksimal 2 desimal. Item kosong menonaktifkan simpan. Saldo dan ledger restock ditulis dalam satu transaksi.
+- Checkbox **Ubah harga beli** membedakan tidak mengubah harga dengan harga 0. Perubahan harga bahan dan HPP seluruh menu terkait atomik; recalc hanya bila F&B+BOM tersimpan aktif, snapshot nota tetap. Dokumen maksimal 50 dan keterangan maksimal 255 karakter.
+- Sesudah berhasil, input transaksi direset dan riwayat dimuat ulang. Gagal refresh dilaporkan tersimpan dengan peringatan, bukan gagal simpan. `UcStokMasuk.BolehTinggalkanHalaman()` melindungi input yang belum tersimpan.
 
-### 10.2 Tab Stok Opname
+### 10.2 Halaman Stok Opname (`UcStokOpname`)
 
 ```text
-+- UcInventaris - Stok Opname ---------------------------------------------------------------------+
-| [ Stok Masuk ] [*Stok Opname*] [ Transfer Stok ] [ Riwayat Mutasi ]                              |
-| Cabang [ Pusat (HQ)        v]                                                                    |
++- UcStokOpname - Stok Opname ---------------------------------------------------------------------+
+| Cabang [ Pusat (HQ)        v]   Status: "Cabang: Pusat (HQ)"                                     |
 +--------------------------------------------------------------------------------------------------+
 | +- Penyesuaian stok -----------------------------------------------------------------------+     |
 | | Tipe item       (o) Produk   ( ) Bahan baku                                              |     |
@@ -709,28 +712,30 @@ Tab strip dan pilihan Cabang sama di semua gambar; hanya tab aktif yang berubah.
 +--------------------------------------------------------------------------------------------------+
 ```
 
-- Selisih dihitung sistem (`fisik - sistem`) dan tidak bisa diketik. Keterangan wajib bila selisih tidak 0 supaya penyusutan tercatat transparan (proposal §2.5).
-- Kalau selisih 0, tidak ada perubahan stok dan tidak ada baris mutasi.
+- Selisih = fisik - stok sistem, read-only. Fisik retail bulat, bahan maksimal 2 desimal, minimum 0. Alasan wajib bila berselisih; selisih 0 tidak menulis mutasi.
+- Submit membandingkan saldo tampilan dengan saldo terkunci; bila basi, minta muat ulang tanpa menimpa perubahan baru.
+- `UcStokOpname.BolehTinggalkanHalaman()` melindungi isian yang belum disimpan.
 
-### 10.3 Tab Transfer Stok
+### 10.3 Halaman Transfer Stok (`UcTransferStok`)
 
-> **Belum final (T-22):** `products` menyimpan stok per baris `products.branch_id`, jadi produk di cabang tujuan mungkin belum punya baris. Aturannya (buat baris otomatis, atau hanya produk dengan kode yang sama) belum diputuskan. Susunan layar di bawah mengikuti alur proposal §2.5 dan tidak bergantung pada keputusan itu.
+Cabang header adalah konteks operasional; asal read-only mengikutinya. Barang tujuan tampil read-only berdasarkan SKU katalog global yang sama, tanpa auto-clone atau pencocokan nama/kode lokal. Branch Manager hanya mendapat metadata tujuan, bukan saldo/riwayatnya. Aturan di `06` §5.4; upgrade identitas002 terpisah dari schema T-22/001.
 
 ```text
-+- UcInventaris - Transfer Stok -------------------------------------------------------------------+
-| [ Stok Masuk ] [ Stok Opname ] [*Transfer Stok*] [ Riwayat Mutasi ]                              |
-| Cabang [ Pusat (HQ)        v]                                                                    |
++- UcTransferStok - Transfer Stok -----------------------------------------------------------------+
+| Cabang [ Pusat (HQ)        v]   Status: "Cabang: Pusat (HQ)"                                     |
 +--------------------------------------------------------------------------------------------------+
 | +- Buat transfer --------------------------------------------------------------------------+     |
-| | Dari cabang     [ Pusat (HQ)          v]   Ke cabang [ Cabang Darmo        v]            |     |
+| | Dari cabang     Pusat (HQ) (mengikuti header, read-only)                                  |     |
+| | Ke cabang       [ Cabang Darmo              v]                                           |     |
 | | Tipe item       (o) Produk   ( ) Bahan baku                                              |     |
-| | Item            [ Roti Tawar                v]  Qty [ 6    ^v] [ Tambah ]                |     |
+| | Item asal       [ Air Mineral 600 ml        v]  Qty [ 6    ^v]                           |     |
+| | Barang penerima [ AIR-600 — Air Mineral 600 ml ] [ Tambah ] [ Hapus Baris ]                |     |
 | |                                                                                          |     |
-| | +----------+----------------------+--------+-----------+                                 |     |
-| | | Tipe     | Item                 |    Qty | Stok asal |                                 |     |
-| | +----------+----------------------+--------+-----------+                                 |     |
-| | | product  | Roti Tawar           |      6 |        20 |                                 |     |
-| | +----------+----------------------+--------+-----------+                                 |     |
+| | +----------+----------------------+--------+-----------------------------------------+   |     |
+| | | Tipe     | Item asal            |    Qty | Produk tujuan                           |   |     |
+| | +----------+----------------------+--------+-----------------------------------------+   |     |
+| | | product  | Roti Tawar           |      6 | Roti Tawar Darmo                         |   |     |
+| | +----------+----------------------+--------+-----------------------------------------+   |     |
 | |                                                                                          |     |
 | | [[ Kirim Transfer ]]                                                                     |     |
 | +------------------------------------------------------------------------------------------+     |
@@ -739,25 +744,26 @@ Tab strip dan pilihan Cabang sama di semua gambar; hanya tab aktif yang berubah.
 | +--------------------+--------------+----------------+-------------+-----------+                 |
 | | Nomor              | Dari         | Ke             | Tanggal     | Status    |                 |
 | +--------------------+--------------+----------------+-------------+-----------+                 |
-| | > TRF-20261120-001 | Pusat (HQ)   | Cabang Darmo   | 20/11 10:05 | pending   |                 |
-| |   TRF-20261119-001 | Pusat (HQ)   | Cabang Darmo   | 19/11 14:20 | completed |                 |
+| | > TRF-01-20261120-0001 | Pusat (HQ) | Cabang Darmo | 20/11 10:05 | pending   |             |
+| |   TRF-02-20261119-0001 | Darmo      | Pusat (HQ)   | 19/11 14:20 | completed |             |
 | +--------------------+--------------+----------------+-------------+-----------+                 |
 |                                                                                                  |
-| [[ Terima Transfer ]]                                                                            |
+| Detail terpilih: asal, tujuan, status, petugas, seluruh item/qty/mapping produk tujuan             |
+| [- Terima Transfer -] [[ Batalkan Transfer ]]  (contoh pending keluar dari cabang Pusat)           |
 +--------------------------------------------------------------------------------------------------+
 ```
 
-- **Kirim Transfer** membuat `stock_transfers` berstatus `pending` dan mengurangi stok cabang asal (mutasi `transfer_out`). Stok cabang tujuan belum berubah.
-- **Terima Transfer** hanya aktif untuk pengguna cabang tujuan pada transfer `pending`; mengubah status ke `completed` dan menambah stok tujuan (mutasi `transfer_in`). Stok tidak pernah dikurangi dua kali (`06` §5.4).
-- Cabang asal dan tujuan tidak boleh sama. Qty tidak boleh melebihi stok asal.
-- Nomor transfer pada gambar hanya contoh; formatnya belum ditetapkan (§13). Skema punya status `cancelled`, tetapi spec belum menjelaskan pengembalian stok, jadi tombol Batalkan tidak digambar.
+- Kirim membuat pending + transfer_out, tujuan belum berubah. Terima hanya pada konteks tujuan; Batalkan hanya pada konteks asal. Keduanya menampilkan detail dan meminta konfirmasi sebelum submit.
+- Completed/cancelled terminal; disable tombol tidak menggantikan lock/status bersyarat service. Pembatalan memulihkan stok asal dari mutasi kirim melalui transfer_cancel, tidak memakai void penjualan.
+- Ganti tujuan/cabang dengan draft meminta konfirmasi lalu mengosongkan draft/pratinjau. Cabang sama dan qty melebihi stok ditolak. Bahan memakai identitas global raw_materials, tanpa katalog retail.
+- Daftar masuk/keluar berhalaman100baris; histori final snapshotNULL menampilkan identitas barang belum terverifikasi, tanpa target/identitas rekaan. Master produk memuat pemilih katalog retail dan tombol Kelola Katalog khusus SA.
+- `UcTransferStok.BolehTinggalkanHalaman()` melindungi draft/baris transfer yang belum dikirim. Tanpa `enable_multi_branch`, halaman menolak akses dan menonaktifkan aksi transfer tanpa memanggil service transfer.
 
-### 10.4 Tab Riwayat Mutasi (kartu stok)
+### 10.4 Halaman Riwayat Mutasi (`UcRiwayatMutasi`, kartu stok)
 
 ```text
-+- UcInventaris - Riwayat Mutasi ------------------------------------------------------------------+
-| [ Stok Masuk ] [ Stok Opname ] [ Transfer Stok ] [*Riwayat Mutasi*]                              |
-| Cabang [ Pusat (HQ)        v]                                                                    |
++- UcRiwayatMutasi - Riwayat Mutasi ---------------------------------------------------------------+
+| Cabang [ Pusat (HQ)        v]   Status: "Cabang: Pusat (HQ)"                                     |
 +--------------------------------------------------------------------------------------------------+
 | Tipe [ Semua   v]  Item [ Roti Tawar          v]  Sumber [ Semua     v]                          |
 | Dari [ 01/11/2026  v]  Sampai [ 20/11/2026  v]  [[ Tampilkan ]]                                  |
@@ -774,9 +780,9 @@ Tab strip dan pilihan Cabang sama di semua gambar; hanya tab aktif yang berubah.
 +--------------------------------------------------------------------------------------------------+
 ```
 
-- Read-only. Filter Item bergantung pada Tipe; pilihan `Semua` menampilkan semua item.
-- Sumber mengikuti nilai `stock_movements.sumber`: `sale`, `restock`, `opname`, `transfer_in`, `transfer_out`, `void`.
-- Kolom dan data yang sama dipakai laporan Mutasi Stok (§11.2) dengan kontrak `06` §9.2.
+- Read-only dan tanpa guard draft; `UcRiwayatMutasi` tidak punya `BolehTinggalkanHalaman()`. Filter Item bergantung pada Tipe; pilihan `Semua` menampilkan semua item.
+- Sumber: `sale`, `restock`, `opname`, `transfer_in`, `transfer_out`, `void`, `transfer_cancel`. Riwayat memakai halaman 100 baris, grid terbaru masuk/opname masing-masing 50 baris.
+- Kolom mengikuti laporan mutasi `06` §9.2; satuan retail pcs dan bahan satuan master. Tidak ada saldo akhir global banyak item; peringatan menipis hanya bahan stok <= minimum. Item nonaktif dan ledger tanpa master tetap terlihat dengan penanda identitas.
 
 ---
 
@@ -908,7 +914,7 @@ Struktur band FastReport yang menghasilkan tata letak ini. Nama band mengikuti `
 | 18/11/2026 | TRF-20261118-0001 | Kopi Arabika |       |    300 | 2.000 | transfer_out | manager1 |
 | 17/11/2026 | OPN-20261117-0001 | Kopi Arabika |       |    120 | 2.300 | opname       | admin    |
 +------------+-------------------+--------------+-------+--------+-------+--------------+----------+
-| Total masuk 5.000   Total keluar 1.320   Saldo akhir 6.100                                       |
+| Total masuk 5.000   Total keluar 1.320                                                         |
 +--------------------------------------------------------------------------------------------------+
 |                                                                                 Halaman 1 dari 1 |
 ```
@@ -1084,8 +1090,6 @@ Hal-hal berikut belum ditetapkan di spec atau schema. Mockup di atas memakai usu
 | No | Halaman | Pertanyaan | Usulan di mockup | Task / Owner |
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | §9.1 Produk & Kategori | Kategori tab atau halaman terpisah? | `UcKategori` ditanam di `TabPage` kedua `UcMasterProduk`; menu tetap satu entri | T-13 / Rangga |
-| 2 | §10.3 Transfer Stok | Aturan stok produk di cabang tujuan yang belum punya baris `products` | Belum digambar; layar tidak bergantung pada aturan ini | T-22 / Moreno |
-| 3 | §10.3 Transfer Stok | Format nomor transfer; perilaku status `cancelled` | Nomor `TRF-yyyyMMdd-urut` hanya contoh; tombol Batalkan tidak digambar | T-22 / Moreno |
 | 4 | §5.1 Daftar Nota | Siapa boleh void nota yang sudah `paid`? | Hold: semua peran; paid: Super Admin dan Branch Manager | T-21 / Raymond |
 | 5 | §5.1 Daftar Nota | Layar pemanggilan hold, void, dan cetak ulang | Satu dialog `DaftarNotaForm` dari tombol Daftar Nota | T-21, T-23 / Raymond |
 | 6 | §11.1 Laporan | Filter selain Penjualan | Tabel filter per jenis di §11.1 | T-32 / Valencia |

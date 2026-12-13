@@ -9,5 +9,6 @@ namespace OmniPos.Models
         public string NamaLengkap { get; set; }
         public string Role { get; set; }
         public bool IsActive { get; set; }
+        public string NamaCabang { get; set; }
     }
 }

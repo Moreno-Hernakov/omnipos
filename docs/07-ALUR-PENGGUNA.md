@@ -219,6 +219,15 @@ Aturan transaksi:
 - Layanan jasa tidak memotong stok barang. Kalau transaksi juga memuat produk fisik, produk itu tetap memotong stok lewat aturan normal.
 - Membatalkan pekerjaan **tidak otomatis** mem-void nota. Kalau nota sudah dibayar, kasir mem-void nota lewat alur kasir; dua aksi ini terpisah dan sama-sama tercatat.
 
+### 4.4 Inventaris
+
+1. Super Admin memilih satu cabang operasional; Branch Manager memakai cabang sendiri. Pilih halaman inventaris melalui menu sidebar. Stok bahan tersedia ketika F&B aktif; transfer ketika multi-cabang aktif.
+2. Stok Masuk: pilih produk retail/bahan, isi qty, dokumen opsional dan keterangan. Untuk bahan, centang Ubah harga beli bila memang mengganti harga, termasuk harga 0; dampak HPP berlaku lintas cabang. Simpan memperbarui saldo dan riwayat bersama.
+3. Opname: pilih item, lihat stok sistem, isi stok fisik dan alasan selisih. Bila saldo berubah sejak dimuat, aplikasi meminta muat ulang; tidak menimpa saldo baru.
+4. Transfer: asal mengikuti cabang header; pilih cabang penerima, barang asal dan jumlah. Barang retail penerima ditentukan otomatis dari identitas SKU katalog yang sama; tanpa padanan aktif tombol Tambah tidak tersedia dan petunjuk mengarahkan ke master produk. Draft bisa dihapus/diperbaiki sebelum Kirim; mengganti cabang/tujuan atau meninggalkan input meminta konfirmasi. Master retail memilih identitas existing; hanya Super Admin mengelola katalog global, tanpa menyalin stok/harga antar-cabang.
+5. Kirim mengurangi asal dan membuat pending. Pilih transfer untuk melihat seluruh detail. Cabang tujuan dapat Terima; cabang asal dapat Batalkan selama pending. Sesudah completed/cancelled kedua aksi tidak dapat diulang. Aturan stok/status ada di `06` §5.4.
+6. Riwayat: pilih tipe/item/sumber dan periode, Tampilkan, lalu pindah halaman bila perlu. Tanggal akhir mencakup satu hari penuh. Saldo bukan total gabungan item. Data kosong berbeda dari gagal memuat; penyimpanan sukses dengan refresh gagal tetap dilaporkan tersimpan.
+
 ---
 
 ## 5. User Story dan Kriteria Penerimaan

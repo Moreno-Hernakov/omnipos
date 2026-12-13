@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Configuration;
+using System.Data;
 using System.Diagnostics;
 using MySql.Data.MySqlClient;
 using OmniPos.Models;
@@ -72,10 +73,6 @@ namespace OmniPos.Services
 
         public HasilOperasi SimpanKategori(User pengguna, Kategori kategori)
         {
-            if (!BolehKelolaMasterData(pengguna))
-            {
-                return HasilOperasi.Gagal("Anda tidak memiliki hak akses untuk mengelola kategori.");
-            }
 
             if (kategori == null)
             {
@@ -105,6 +102,7 @@ namespace OmniPos.Services
 
             try
             {
+                ValidasiHakAkses(pengguna);
                 if (kategoriRepository.CekDuplikatNama(nama, tipe, kategori.Id))
                 {
                     return HasilOperasi.Gagal("Kategori dengan nama dan tipe bisnis tersebut sudah ada.");
@@ -119,6 +117,7 @@ namespace OmniPos.Services
                 kategoriRepository.Ubah(kategori);
                 return HasilOperasi.Sukses("Kategori berhasil diperbarui.", kategori.Id);
             }
+            catch (InvalidOperationException ex) { return HasilOperasi.Gagal(ex.Message); }
             catch (MySqlException ex)
             {
                 return GagalTeknis("Gagal menyimpan kategori ke database.", ex);
@@ -135,10 +134,6 @@ namespace OmniPos.Services
 
         public HasilOperasi HapusKategori(User pengguna, int id)
         {
-            if (!BolehKelolaMasterData(pengguna))
-            {
-                return HasilOperasi.Gagal("Anda tidak memiliki hak akses untuk menghapus kategori.");
-            }
 
             if (id <= 0)
             {
@@ -147,9 +142,11 @@ namespace OmniPos.Services
 
             try
             {
+                ValidasiHakAkses(pengguna);
                 kategoriRepository.Hapus(id);
                 return HasilOperasi.Sukses("Kategori berhasil dihapus.");
             }
+            catch (InvalidOperationException ex) { return HasilOperasi.Gagal(ex.Message); }
             catch (MySqlException ex)
             {
                 return GagalTeknis("Gagal menghapus kategori dari database.", ex);
@@ -196,187 +193,166 @@ namespace OmniPos.Services
 
         public HasilOperasi SimpanProduk(User pengguna, Produk produk, bool enableRecipeBom)
         {
-            if (!BolehKelolaMasterData(pengguna))
-            {
-                return HasilOperasi.Gagal("Anda tidak memiliki hak akses untuk mengelola produk.");
-            }
-
-            if (produk == null)
-            {
+            if (produk == null || produk.Id < 0)
                 return HasilOperasi.Gagal("Data produk tidak valid.");
-            }
-
-            int targetBranchId = TentukanBranchValid(pengguna, produk.BranchId);
-            if (targetBranchId <= 0)
-            {
-                return HasilOperasi.Gagal("Cabang produk wajib dipilih.");
-            }
-
-            string kode = produk.KodeItem == null ? "" : produk.KodeItem.Trim();
-            string nama = produk.NamaProduk == null ? "" : produk.NamaProduk.Trim();
-            string tipe = produk.Tipe == null ? "" : produk.Tipe.Trim();
-
-            if (string.IsNullOrEmpty(kode))
-            {
-                return HasilOperasi.Gagal("Kode item wajib diisi.");
-            }
-
-            if (kode.Length > 50)
-            {
-                return HasilOperasi.Gagal("Kode item maksimal 50 karakter.");
-            }
-
-            if (string.IsNullOrEmpty(nama))
-            {
-                return HasilOperasi.Gagal("Nama produk wajib diisi.");
-            }
-
-            if (nama.Length > 150)
-            {
-                return HasilOperasi.Gagal("Nama produk maksimal 150 karakter.");
-            }
-
-            if (!TipeBisnisValid(tipe))
-            {
+            string kode = (produk.KodeItem ?? "").Trim();
+            string nama = (produk.NamaProduk ?? "").Trim();
+            if (kode.Length == 0 || kode.Length > 50 || nama.Length == 0 || nama.Length > 150)
+                return HasilOperasi.Gagal("Kode item wajib 1–50 dan nama produk 1–150 karakter.");
+            if (!TipeBisnisValid(produk.Tipe))
                 return HasilOperasi.Gagal("Tipe produk harus retail, fnb, atau service.");
-            }
-
-            if (produk.HargaJual < 0m)
-            {
-                return HasilOperasi.Gagal("Harga jual tidak boleh bernilai negatif.");
-            }
-
-            if (produk.HppManual < 0m)
-            {
-                return HasilOperasi.Gagal("HPP tidak boleh bernilai negatif.");
-            }
-
-            produk.BranchId = targetBranchId;
+            if (!UangValid(produk.HargaJual) || !UangValid(produk.HppManual))
+                return HasilOperasi.Gagal("Harga dan HPP harus 0–9.999.999.999,99, maksimal dua desimal.");
             produk.KodeItem = kode;
             produk.NamaProduk = nama;
-            produk.Tipe = tipe;
-
             try
             {
-                if (produkRepository.CekKodeItemAda(targetBranchId, kode, produk.Id))
+                using (MySqlConnection koneksi = KoneksiDB.GetConnection())
                 {
-                    return HasilOperasi.Gagal("Kode item '" + kode + "' sudah digunakan di cabang ini.");
-                }
-
-                if (produk.Id == 0)
-                {
-                    if (tipe == "fnb" && enableRecipeBom)
+                    koneksi.Open();
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction(IsolationLevel.ReadCommitted))
                     {
-                        produk.HppManual = 0m;
+                        KonteksInventaris konteks = BukaKonteks(koneksi, transaksi, pengguna);
+                        ValidasiCabang(koneksi, transaksi, konteks, produk.BranchId);
+                        if (konteks.EnableRecipeBom != enableRecipeBom)
+                            throw new InvalidOperationException("Konfigurasi BOM berubah. Muat ulang halaman.");
+                        if ((produk.Tipe == "retail" && !konteks.EnableRetail) ||
+                            (produk.Tipe == "fnb" && !konteks.EnableFnb))
+                            throw new InvalidOperationException("Modul produk ini tidak aktif.");
+                        new ProductCatalogService().ValidasiPengaitan(koneksi, transaksi,
+                            konteks.Pengguna, produk.BranchId, produk.Id == 0 ? (int?)null : produk.Id,
+                            produk.KatalogId, produk.Tipe);
+                        Produk lama = null;
+                        if (produk.Id != 0)
+                        {
+                            lama = produkRepository.AmbilById(koneksi, transaksi, produk.Id, true);
+                            if (lama == null) throw new InvalidOperationException("Produk tidak ditemukan.");
+                            if (lama.BranchId != produk.BranchId)
+                                throw new InvalidOperationException("Cabang produk existing tidak dapat dipindahkan.");
+                            if (lama.Tipe != produk.Tipe && (lama.Stok != 0m ||
+                                produkRepository.SudahDipakai(koneksi, transaksi, produk.Id)))
+                                throw new InvalidOperationException("Tipe produk bersaldo atau sudah dipakai tidak dapat diubah.");
+                        }
+                        if (produkRepository.CekKodeItemAda(koneksi, transaksi, produk.BranchId, kode, produk.Id))
+                            throw new InvalidOperationException("Kode item sudah digunakan pada cabang ini.");
+                        bool otomatis = produk.Tipe == "fnb" && konteks.EnableRecipeBom;
+                        int id;
+                        if (lama == null)
+                        {
+                            if (otomatis) produk.HppManual = 0m;
+                            id = produkRepository.Tambah(koneksi, transaksi, produk);
+                        }
+                        else
+                        {
+                            produkRepository.Ubah(koneksi, transaksi, produk, otomatis);
+                            id = produk.Id;
+                        }
+                        transaksi.Commit();
+                        return HasilOperasi.Sukses("Produk berhasil disimpan.", id);
                     }
-
-                    int idBaru = produkRepository.Tambah(produk);
-                    return HasilOperasi.Sukses("Produk berhasil ditambahkan.", idBaru);
                 }
-
-                Produk dataLama = produkRepository.AmbilById(produk.Id);
-                if (dataLama == null)
-                {
-                    return HasilOperasi.Gagal("Data produk tidak ditemukan.");
-                }
-
-                if (pengguna.Role == "branch_manager" && pengguna.BranchId.HasValue && dataLama.BranchId != pengguna.BranchId.Value)
-                {
-                    return HasilOperasi.Gagal("Anda tidak dapat mengubah produk milik cabang lain.");
-                }
-
-                // HPP menu F&B yang memakai BOM tidak ditimpa dari halaman Master Produk.
-                if (tipe == "fnb" && enableRecipeBom)
-                {
-                    produk.HppManual = dataLama.HppManual;
-                }
-
-                produkRepository.Ubah(produk);
-                return HasilOperasi.Sukses("Produk berhasil diperbarui.", produk.Id);
             }
-            catch (MySqlException ex)
-            {
-                return GagalTeknis("Gagal menyimpan produk ke database.", ex);
-            }
-            catch (ConfigurationErrorsException ex)
-            {
-                return GagalTeknis("Gagal menyimpan produk ke database.", ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return GagalTeknis("Gagal menyimpan produk ke database.", ex);
-            }
+            catch (InvalidOperationException ex) { return HasilOperasi.Gagal(ex.Message); }
+            catch (MySqlException ex) { return GagalTeknis("Gagal menyimpan produk.", ex); }
+            catch (ConfigurationErrorsException ex) { return GagalTeknis("Gagal menyimpan produk.", ex); }
         }
 
         public HasilOperasi UbahStatusAktifProduk(User pengguna, int produkId, bool aktifBaru)
         {
-            if (!BolehKelolaMasterData(pengguna))
-            {
-                return HasilOperasi.Gagal("Anda tidak memiliki hak akses untuk mengubah status produk.");
-            }
-
-            if (produkId <= 0)
-            {
-                return HasilOperasi.Gagal("Pilih produk terlebih dahulu.");
-            }
-
             try
             {
-                Produk dataLama = produkRepository.AmbilById(produkId);
-                if (dataLama == null)
+                using (MySqlConnection koneksi = KoneksiDB.GetConnection())
                 {
-                    return HasilOperasi.Gagal("Data produk tidak ditemukan.");
+                    koneksi.Open();
+                    using (MySqlTransaction transaksi = koneksi.BeginTransaction(IsolationLevel.ReadCommitted))
+                    {
+                        KonteksInventaris konteks = BukaKonteks(koneksi, transaksi, pengguna);
+                        Produk produk = produkRepository.AmbilById(koneksi, transaksi, produkId, false);
+                        if (produk == null) throw new InvalidOperationException("Produk tidak ditemukan.");
+                        ValidasiCabang(koneksi, transaksi, konteks, produk.BranchId);
+                        produkRepository.AmbilById(koneksi, transaksi, produkId, true);
+                        produkRepository.UbahStatusAktif(koneksi, transaksi, produkId, aktifBaru);
+                        transaksi.Commit();
+                        return HasilOperasi.Sukses("Status produk berhasil diperbarui.", produkId);
+                    }
                 }
-
-                if (pengguna.Role == "branch_manager" && pengguna.BranchId.HasValue && dataLama.BranchId != pengguna.BranchId.Value)
-                {
-                    return HasilOperasi.Gagal("Anda tidak dapat mengubah produk milik cabang lain.");
-                }
-
-                produkRepository.UbahStatusAktif(produkId, aktifBaru);
-                string statusTeks = aktifBaru ? "diaktifkan" : "dinonaktifkan";
-                return HasilOperasi.Sukses("Produk berhasil " + statusTeks + ".", produkId);
             }
-            catch (MySqlException ex)
-            {
-                return GagalTeknis("Gagal mengubah status produk.", ex);
-            }
-            catch (ConfigurationErrorsException ex)
-            {
-                return GagalTeknis("Gagal mengubah status produk.", ex);
-            }
-            catch (ArgumentException ex)
-            {
-                return GagalTeknis("Gagal mengubah status produk.", ex);
-            }
+            catch (InvalidOperationException ex) { return HasilOperasi.Gagal(ex.Message); }
+            catch (MySqlException ex) { return GagalTeknis("Gagal mengubah status produk.", ex); }
+            catch (ConfigurationErrorsException ex) { return GagalTeknis("Gagal mengubah status produk.", ex); }
         }
 
-        private bool BolehKelolaMasterData(User pengguna)
-        {
-            if (pengguna == null)
-            {
-                return false;
-            }
-
-            return pengguna.Role == "super_admin" || pengguna.Role == "branch_manager";
-        }
 
         private void ValidasiHakAkses(User pengguna)
         {
-            if (!BolehKelolaMasterData(pengguna))
-            {
-                throw new InvalidOperationException("Anda tidak memiliki hak akses ke modul master data.");
-            }
+            User aktual = BacaPengguna(pengguna);
+            pengguna.Role = aktual.Role;
+            pengguna.BranchId = aktual.BranchId;
         }
 
         private int TentukanBranchValid(User pengguna, int branchDiminta)
         {
-            if (pengguna.Role == "branch_manager" && pengguna.BranchId.HasValue)
-            {
-                return pengguna.BranchId.Value;
-            }
-
+            if (pengguna.Role == "branch_manager" && pengguna.BranchId != branchDiminta)
+                throw new InvalidOperationException("Anda hanya dapat mengakses cabang sendiri.");
             return branchDiminta;
+        }
+
+        internal static User BacaPengguna(User pengguna)
+        {
+            try
+            {
+                using (MySqlConnection koneksi = KoneksiDB.GetConnection())
+                {
+                    koneksi.Open();
+                    return BukaKonteks(koneksi, null, pengguna).Pengguna;
+                }
+            }
+            catch (MySqlException ex)
+            {
+                Debug.WriteLine(ex.Message);
+                throw new InvalidOperationException("Gagal memuat sesi. Periksa koneksi database dan coba lagi.");
+            }
+            catch (ConfigurationErrorsException ex)
+            {
+                Debug.WriteLine(ex.Message);
+                throw new InvalidOperationException("Gagal memuat sesi. Periksa koneksi database dan coba lagi.");
+            }
+        }
+
+        // Gate yang sama dengan writer inventaris; wajib sebelum lock item/harga/resep.
+        internal static KonteksInventaris BukaKonteks(MySqlConnection koneksi,
+            MySqlTransaction transaksi, User pengguna)
+        {
+            if (pengguna == null || pengguna.Id <= 0)
+                throw new InvalidOperationException("Sesi pengguna tidak valid.");
+            KonteksInventaris konteks = new InventoryRepository().AmbilKonteks(
+                koneksi, transaksi, pengguna.Id, transaksi != null);
+            User aktual = konteks.Pengguna;
+            if (!aktual.IsActive || (aktual.Role != "super_admin" && aktual.Role != "branch_manager"))
+                throw new InvalidOperationException("Anda tidak memiliki hak akses master data.");
+            if (aktual.Role == "branch_manager" && !aktual.BranchId.HasValue)
+                throw new InvalidOperationException("Akun belum memiliki cabang yang valid.");
+            return konteks;
+        }
+
+        internal static void ValidasiCabang(MySqlConnection koneksi, MySqlTransaction transaksi,
+            KonteksInventaris konteks, int cabangId)
+        {
+            InventoryRepository repository = new InventoryRepository();
+            if (cabangId <= 0 || (konteks.Pengguna.Role == "branch_manager" &&
+                konteks.Pengguna.BranchId != cabangId))
+                throw new InvalidOperationException("Anda hanya dapat mengakses cabang yang diizinkan.");
+            int? operasional = konteks.Pengguna.BranchId ?? repository.AmbilCabangPusat(koneksi, transaksi);
+            if (!konteks.EnableMultiBranch && operasional != cabangId)
+                throw new InvalidOperationException("Multi-cabang tidak aktif.");
+            if (transaksi != null) repository.KunciCabang(koneksi, transaksi, cabangId);
+            else if (!repository.CabangAda(koneksi, null, cabangId))
+                throw new InvalidOperationException("Cabang tidak ditemukan.");
+        }
+
+        internal static bool UangValid(decimal nilai)
+        {
+            return nilai >= 0m && nilai <= 9999999999.99m && decimal.Round(nilai, 2) == nilai;
         }
 
         private bool TipeBisnisValid(string tipe)

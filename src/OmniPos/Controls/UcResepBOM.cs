@@ -325,13 +325,24 @@ namespace OmniPos.Controls
             PerbaruiGridResep();
         }
 
-        private void PerbaruiGridResep()
+        private bool PerbaruiGridResep()
         {
             dataGridViewResep.DataSource = null;
             dataGridViewResep.DataSource = resepAktif;
-
-            decimal totalHpp = recipeService.HitungHpp(resepAktif);
-            labelHppNilai.Text = "Rp " + totalHpp.ToString("N0");
+            try
+            {
+                decimal totalHpp = recipeService.HitungHpp(resepAktif);
+                labelHppNilai.Text = "Rp " + totalHpp.ToString("N0");
+                buttonSimpanResep.Enabled = menuTerpilih != null;
+                return true;
+            }
+            catch (InvalidOperationException ex)
+            {
+                labelHppNilai.Text = "Tidak valid";
+                buttonSimpanResep.Enabled = false;
+                TampilkanPesan(ex.Message, false);
+                return false;
+            }
         }
 
         private void comboBoxCabang_SelectedIndexChanged(object sender, EventArgs e)
@@ -405,8 +416,8 @@ namespace OmniPos.Controls
                 resepAktif.Add(baru);
             }
 
-            PerbaruiGridResep();
-            TampilkanPesan("Bahan ditambahkan ke daftar resep. Klik Simpan Resep untuk menyimpan.", true);
+            if (PerbaruiGridResep())
+                TampilkanPesan("Bahan ditambahkan ke daftar resep. Klik Simpan Resep untuk menyimpan.", true);
         }
 
         private void buttonHapusBaris_Click(object sender, EventArgs e)
@@ -424,8 +435,8 @@ namespace OmniPos.Controls
             }
 
             resepAktif.Remove(terpilih);
-            PerbaruiGridResep();
-            TampilkanPesan("Baris bahan dihapus. Klik Simpan Resep untuk menyimpan perubahan.", true);
+            if (PerbaruiGridResep())
+                TampilkanPesan("Baris bahan dihapus. Klik Simpan Resep untuk menyimpan perubahan.", true);
         }
 
         private void buttonSimpanResep_Click(object sender, EventArgs e)
