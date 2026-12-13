@@ -188,7 +188,7 @@ namespace OmniPos.Controls
             kQty.Name = "Qty";
             kQty.HeaderText = "Qty";
             kQty.FillWeight = 60;
-            kQty.DefaultCellStyle.Format = "N0";
+            kQty.DefaultCellStyle.Format = "N2";
             kQty.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             kQty.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
             grid.Columns.Add(kQty);
@@ -273,6 +273,32 @@ namespace OmniPos.Controls
                 return;
             }
 
+            try
+            {
+                // Sesi lama tidak boleh memakai role/cabang basi saat refresh.
+                User terkini = reportService.AmbilPenggunaTerkini(pengguna);
+                bool berubah = terkini.Role != pengguna.Role
+                    || terkini.BranchId != pengguna.BranchId
+                    || terkini.NamaLengkap != pengguna.NamaLengkap;
+                pengguna = terkini;
+
+                if (berubah)
+                {
+                    MuatCabang();
+                }
+            }
+            catch (Exception ex)
+            {
+                data = new List<ProdukTerlaris>();
+                grid.Rows.Clear();
+                labelKosong.Text = "Gagal memuat dashboard: " + ex.Message;
+                labelKosong.Visible = true;
+                grid.Visible = false;
+                labelSkala.Text = "";
+                panelGrafik.Invalidate();
+                return;
+            }
+
             LaporanFilter filter = new LaporanFilter();
             filter.Dari = pickerDari.Value.Date;
             filter.Sampai = pickerSampai.Value.Date;
@@ -331,7 +357,7 @@ namespace OmniPos.Controls
 
             decimal maks = NilaiMaks();
             labelSkala.Text = maks > 0m
-                ? "Skala: bar penuh = " + (radioOmzet.Checked ? Uang(maks) : maks.ToString("N0"))
+                ? "Skala: bar penuh = " + (radioOmzet.Checked ? Uang(maks) : maks.ToString("N2"))
                 : "";
         }
 
@@ -387,7 +413,7 @@ namespace OmniPos.Controls
                     g.FillRectangle(kuasBar, bar);
 
                     // nilai
-                    string teksNilai = radioOmzet.Checked ? Uang(nilai) : nilai.ToString("N0");
+                    string teksNilai = radioOmzet.Checked ? Uang(nilai) : nilai.ToString("N2");
                     g.DrawString(teksNilai, font, kuasTeks, lebarLabel + panjangBar + 4f, y + 2f);
                 }
             }
@@ -431,8 +457,27 @@ namespace OmniPos.Controls
             else
             {
                 int idCabang = pengguna.BranchId.HasValue ? pengguna.BranchId.Value : 0;
+                string nama = pengaturan.NamaCabang;
+
+                try
+                {
+                    List<Cabang> semuaCabang = reportService.AmbilCabang(pengguna);
+                    for (int i = 0; i < semuaCabang.Count; i++)
+                    {
+                        if (semuaCabang[i].Id == idCabang)
+                        {
+                            nama = semuaCabang[i].NamaCabang;
+                            break;
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    // Nama dari pengaturan dipakai bila daftar cabang tidak bisa dibaca.
+                }
+
                 comboCabang.Items.Clear();
-                comboCabang.Items.Add(new Cabang { Id = idCabang, NamaCabang = pengaturan.NamaCabang });
+                comboCabang.Items.Add(new Cabang { Id = idCabang, NamaCabang = nama });
                 comboCabang.Enabled = false;
                 comboCabang.SelectedIndex = 0;
             }

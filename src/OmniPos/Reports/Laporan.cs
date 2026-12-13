@@ -461,7 +461,8 @@ namespace OmniPos.Reports
                     return angka.ToString("N1", System.Globalization.CultureInfo.GetCultureInfo("id-ID"));
                 }
 
-                return angka.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("id-ID"));
+                // Qty stok DECIMAL(10,2): pertahankan pecahan 0,25 / 0,50 di PDF.
+                return angka.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("id-ID"));
             }
 
             string teks = nilai.ToString();
@@ -529,8 +530,8 @@ namespace OmniPos.Reports
                         + "   Laba kotor " + FormatUang(Ambil(t, "total_laba_kotor"))
                         + "   Margin " + Ambil(t, "margin_total_persen").ToString("N1", System.Globalization.CultureInfo.GetCultureInfo("id-ID")) + "%";
                 case JENIS_MUTASI_STOK:
-                    return "Total masuk " + Ambil(t, "total_masuk").ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("id-ID"))
-                        + "   Total keluar " + Ambil(t, "total_keluar").ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("id-ID"));
+                    return "Total masuk " + Ambil(t, "total_masuk").ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("id-ID"))
+                        + "   Total keluar " + Ambil(t, "total_keluar").ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("id-ID"));
                 case JENIS_REKAP_SHIFT:
                     return "Total modal " + FormatUang(Ambil(t, "total_modal_awal"))
                         + "   Uang sistem " + FormatUang(Ambil(t, "total_uang_sistem"))

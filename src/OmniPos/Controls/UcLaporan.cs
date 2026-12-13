@@ -188,7 +188,7 @@ namespace OmniPos.Controls
             grupTipeItem = BuatGrupFilter("Tipe item", comboTipeItem);
 
             comboSumber = ComboBawaan();
-            comboSumber.Items.AddRange(new object[] { "Semua", "sale", "restock", "opname", "transfer_in", "transfer_out", "void" });
+            comboSumber.Items.AddRange(new object[] { "Semua", "sale", "restock", "opname", "transfer_in", "transfer_out", "void", "transfer_cancel" });
             comboSumber.SelectedIndex = 0;
             grupSumber = BuatGrupFilter("Sumber", comboSumber);
 
@@ -330,6 +330,15 @@ namespace OmniPos.Controls
                 // Branch Manager / tanpa multi-cabang terkunci ke cabang sendiri.
                 int idCabang = pengguna.BranchId.HasValue ? pengguna.BranchId.Value : 0;
                 string nama = pengaturan.NamaCabang;
+                for (int i = 0; i < daftarCabang.Count; i++)
+                {
+                    if (daftarCabang[i].Id == idCabang)
+                    {
+                        nama = daftarCabang[i].NamaCabang;
+                        break;
+                    }
+                }
+
                 comboCabang.Items.Clear();
                 comboCabang.Items.Add(new Cabang { Id = idCabang, NamaCabang = nama });
                 comboCabang.Enabled = false;
@@ -415,6 +424,30 @@ namespace OmniPos.Controls
         {
             if (pengguna == null)
             {
+                return;
+            }
+
+            try
+            {
+                // Sesi lama tidak boleh memakai role/cabang basi saat refresh.
+                User terkini = reportService.AmbilPenggunaTerkini(pengguna);
+                bool berubah = terkini.Role != pengguna.Role
+                    || terkini.BranchId != pengguna.BranchId
+                    || terkini.NamaLengkap != pengguna.NamaLengkap;
+                pengguna = terkini;
+
+                if (berubah)
+                {
+                    MuatPilihanFilter();
+                    PerbaruiFilterJenis();
+                }
+            }
+            catch (Exception ex)
+            {
+                hasilAktif = null;
+                TampilkanKosong("Gagal memuat laporan: " + ex.Message);
+                labelTotal.Text = "";
+                buttonCetakPdf.Enabled = false;
                 return;
             }
 
@@ -535,7 +568,8 @@ namespace OmniPos.Controls
                 }
                 else if (ApakahAngka(nama))
                 {
-                    kolom.DefaultCellStyle.Format = nama == "margin_persen" ? "N1" : "N0";
+                    // Qty stok bertipe DECIMAL(10,2); jangan dibulatkan ke bilangan bulat.
+                    kolom.DefaultCellStyle.Format = nama == "margin_persen" ? "N1" : "N2";
                     kolom.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
                     kolom.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
                 }
@@ -664,8 +698,8 @@ namespace OmniPos.Controls
                         + " | Margin total " + Ambil(t, "margin_total_persen").ToString("N1") + "%";
                 case ReportService.JENIS_MUTASI_STOK:
                     return "Jumlah baris " + hasil.Data.Rows.Count
-                        + " | Total masuk " + Ambil(t, "total_masuk").ToString("N0")
-                        + " | Total keluar " + Ambil(t, "total_keluar").ToString("N0");
+                        + " | Total masuk " + Ambil(t, "total_masuk").ToString("N2")
+                        + " | Total keluar " + Ambil(t, "total_keluar").ToString("N2");
                 case ReportService.JENIS_REKAP_SHIFT:
                     return "Jumlah shift " + hasil.Data.Rows.Count
                         + " | Total modal " + Uang(Ambil(t, "total_modal_awal"))

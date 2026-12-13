@@ -110,3 +110,38 @@ Scope tugas saya (owner **Valencia** = Modul 6 Laporan & Analitik): T-30, T-31, 
 - Deviasi *dynamic component* (`SusunTampilan()` di kode, bukan Designer) tetap terbuka; perlu konfirmasi owner shell.
 - `PDFSimpleExport` meraster halaman; teks PDF tidak bisa diselect.
 - `UcDashboard` mengambil data lewat `ReportService`; tidak ada SQL/koneksi di UI.
+
+---
+
+## Sesi 13 Des 2026 — perbaikan temuan Valen (laporan & dashboard)
+
+### Keputusan
+
+1. **Diskon laba kotor**: diskon header dialokasikan proporsional ke setiap baris `transaction_details` (`diskon * subtotal_baris / subtotal_header`). Omzet per produk = subtotal baris - porsi diskon; `pajak` tidak pernah masuk omzet. Sisa pembulatan dialokasikan ke baris omzet terbesar agar total omzet sama dengan `SUM(subtotal - diskon)`.
+2. **Produk bernama sama**: grouping memakai `product_id`/`kode_item`, bukan `nama_produk`. Bila nama tampil kembar, label diberi kode `Nama (KODE)` agar tidak terlihat duplikat. Berlaku di Laba Kotor dan Dashboard.
+3. **Qty pecahan**: kolom `masuk`/`keluar`/`saldo`/`qty_terjual` memakai `N2` di grid dan PDF; total Mutasi juga `N2`. Schema qty `DECIMAL(10,2)`, jadi 0,25/0,50 tidak lagi dibulatkan ke 0.
+4. **Hak akses live**: setiap pemanggilan laporan membaca ulang `role`, `branch_id`, dan `is_active` lewat `UserRepository.CariBerdasarkanId`. Role/cabang basi tidak dipakai; akun nonaktif ditolak. `UcLaporan`/`UcDashboard` juga memuat ulang pengguna saat refresh dan membangun ulang filter bila role/cabang berubah.
+5. **Filter Mutasi**: `transfer_cancel` ditambahkan ke pilihan sumber.
+6. **Filter kasir historis**: `AmbilKasir` mempertahankan user nonaktif yang punya riwayat `transactions`/`shifts`.
+
+### Uji
+
+- Build `src/OmniPos/OmniPos.csproj`: **0 error**.
+- Harness sementara (tidak di-commit) memakai DB `db_uas_pos`:
+  - Laba kotor Nov–Des: omzet total `314.000,01` = `SUM(subtotal - diskon)` DB; dua pasang produk nama sama tampil 2 baris (`Air Mineral 600 ml` RTM-001/DRM-001, `Kopi Susu Gula Aren` FNB-001/DRM-002).
+  - Dashboard: kedua produk nama sama tampil terpisah; omzet sudah dibulatkan 2 desimal.
+  - `FormatSel("masuk", 0,50)` menghasilkan `0,50`.
+  - Sesi lama dengan user uji: pindah cabang 1→2 langsung diikuti `AmbilKasir`; role turun ke `cashier` ditolak; `is_active=0` ditolak.
+  - `kasir1` dinonaktifkan sementara tetap muncul di filter karena punya riwayat; data dikembalikan.
+- App WinForms dijalankan (MSBuild output), login `admin/admin123`, halaman Laporan termuat 16 baris penjualan. `is_onboarded` DB dikembalikan ke `0` setelah uji; user uji dihapus.
+- Belum: verifikasi visual ulang PDF Laba Kotor/Mutasi di app (format pecahan diuji lewat `FormatSel`).
+
+### File
+
+- `src/OmniPos/Repositories/ReportRepository.cs`
+- `src/OmniPos/Services/ReportService.cs`
+- `src/OmniPos/Models/ProdukTerlaris.cs`
+- `src/OmniPos/Reports/Laporan.cs`
+- `src/OmniPos/Controls/UcLaporan.cs`
+- `src/OmniPos/Controls/UcDashboard.cs`
+- `docs/02-TASKS.md`

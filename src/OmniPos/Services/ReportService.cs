@@ -15,18 +15,20 @@ namespace OmniPos.Services
         public const string JENIS_REKAP_SHIFT = "rekap_shift";
 
         private readonly ReportRepository reportRepository;
+        private readonly UserRepository userRepository;
 
         public ReportService()
         {
             reportRepository = new ReportRepository();
+            userRepository = new UserRepository();
         }
 
         // ---------- Laporan ----------
         public LaporanHasil AmbilPenjualan(LaporanFilter filter, User pengguna)
         {
-            PastikanBolehLaporan(pengguna);
+            User aktif = PastikanBolehLaporan(pengguna);
             LaporanFilter f = Normalisasi(filter, JENIS_PENJUALAN);
-            int? branchId = ResolveBranch(f, pengguna);
+            int? branchId = ResolveBranch(f, aktif);
             DateTime dari = f.Dari.Date;
             DateTime sampaiAkhir = f.Sampai.Date.AddDays(1);
 
@@ -61,38 +63,57 @@ namespace OmniPos.Services
 
         public LaporanHasil AmbilLabaKotor(LaporanFilter filter, User pengguna)
         {
-            PastikanBolehLaporan(pengguna);
+            User aktif = PastikanBolehLaporan(pengguna);
             LaporanFilter f = Normalisasi(filter, JENIS_LABA_KOTOR);
-            int? branchId = ResolveBranch(f, pengguna);
+            int? branchId = ResolveBranch(f, aktif);
             DateTime dari = f.Dari.Date;
             DateTime sampaiAkhir = f.Sampai.Date.AddDays(1);
 
             DataTable mentah = reportRepository.AmbilLabaKotorBaris(dari, sampaiAkhir, branchId);
 
-            // Group per produk (kontrak kolom 06 §9.2). Total dihitung di C#.
-            Dictionary<string, string> kategori = new Dictionary<string, string>();
-            Dictionary<string, decimal> qty = new Dictionary<string, decimal>();
-            Dictionary<string, decimal> omzet = new Dictionary<string, decimal>();
-            Dictionary<string, decimal> hpp = new Dictionary<string, decimal>();
-            List<string> urutan = new List<string>();
+            // Group per identitas produk (product_id), bukan nama tampilan. Dua produk
+            // dengan nama sama tetapi kode berbeda tetap menjadi baris terpisah (Valen).
+            Dictionary<int, string> kode = new Dictionary<int, string>();
+            Dictionary<int, string> nama = new Dictionary<int, string>();
+            Dictionary<int, string> kategori = new Dictionary<int, string>();
+            Dictionary<int, decimal> qty = new Dictionary<int, decimal>();
+            Dictionary<int, decimal> omzet = new Dictionary<int, decimal>();
+            Dictionary<int, decimal> hpp = new Dictionary<int, decimal>();
+            List<int> urutan = new List<int>();
 
             foreach (DataRow baris in mentah.Rows)
             {
-                string nama = baris["nama_produk"].ToString();
-                string kat = baris["nama_kategori"].ToString();
+                int productId = Convert.ToInt32(baris["product_id"]);
 
-                if (!qty.ContainsKey(nama))
+                if (!qty.ContainsKey(productId))
                 {
-                    qty[nama] = 0m;
-                    omzet[nama] = 0m;
-                    hpp[nama] = 0m;
-                    kategori[nama] = kat;
-                    urutan.Add(nama);
+                    qty[productId] = 0m;
+                    omzet[productId] = 0m;
+                    hpp[productId] = 0m;
+                    nama[productId] = baris["nama_produk"].ToString();
+                    kode[productId] = baris["kode_item"].ToString();
+                    kategori[productId] = baris["nama_kategori"].ToString();
+                    urutan.Add(productId);
                 }
 
-                qty[nama] += KeDecimal(baris["qty"]);
-                omzet[nama] += KeDecimal(baris["omzet"]);
-                hpp[nama] += KeDecimal(baris["hpp"]);
+                qty[productId] += KeDecimal(baris["qty"]);
+                omzet[productId] += KeDecimal(baris["omzet"]);
+                hpp[productId] += KeDecimal(baris["hpp"]);
+            }
+
+            // Nama yang dipakai lebih dari satu produk diberi kode agar tidak tampak duplikat.
+            Dictionary<string, int> jumlahNama = new Dictionary<string, int>();
+            foreach (int productId in urutan)
+            {
+                string namaProduk = nama[productId];
+                if (jumlahNama.ContainsKey(namaProduk))
+                {
+                    jumlahNama[namaProduk]++;
+                }
+                else
+                {
+                    jumlahNama[namaProduk] = 1;
+                }
             }
 
             DataTable data = new DataTable();
@@ -106,18 +127,30 @@ namespace OmniPos.Services
 
             decimal totalOmzet = 0m;
             decimal totalHpp = 0m;
+            decimal totalOmzetMentah = 0m;
 
-            foreach (string nama in urutan)
+            for (int i = 0; i < urutan.Count; i++)
             {
-                decimal nilaiOmzet = Bulat(omzet[nama]);
-                decimal nilaiHpp = Bulat(hpp[nama]);
+                totalOmzetMentah += omzet[urutan[i]];
+            }
+
+            foreach (int productId in urutan)
+            {
+                decimal nilaiOmzet = Bulat(omzet[productId]);
+                decimal nilaiHpp = Bulat(hpp[productId]);
                 decimal laba = Bulat(nilaiOmzet - nilaiHpp);
                 decimal margin = nilaiOmzet == 0m ? 0m : Bulat(laba / nilaiOmzet * 100m);
 
+                string namaTampil = nama[productId];
+                if (jumlahNama[namaTampil] > 1 && !string.IsNullOrEmpty(kode[productId]))
+                {
+                    namaTampil = namaTampil + " (" + kode[productId] + ")";
+                }
+
                 DataRow baris = data.NewRow();
-                baris["nama_produk"] = nama;
-                baris["nama_kategori"] = kategori[nama];
-                baris["qty_terjual"] = Bulat(qty[nama]);
+                baris["nama_produk"] = namaTampil;
+                baris["nama_kategori"] = kategori[productId];
+                baris["qty_terjual"] = Bulat(qty[productId]);
                 baris["omzet"] = nilaiOmzet;
                 baris["hpp"] = nilaiHpp;
                 baris["laba_kotor"] = laba;
@@ -126,6 +159,32 @@ namespace OmniPos.Services
 
                 totalOmzet += nilaiOmzet;
                 totalHpp += nilaiHpp;
+            }
+
+            // Selisih pembulatan per produk dialokasikan ke baris omzet terbesar agar
+            // total omzet laporan sama persis dengan dpp header (subtotal - diskon).
+            decimal selisihOmzet = Bulat(totalOmzetMentah) - totalOmzet;
+            if (data.Rows.Count > 0 && selisihOmzet != 0m)
+            {
+                int barisTerbesar = 0;
+                decimal omzetTerbesar = Convert.ToDecimal(data.Rows[0]["omzet"]);
+                for (int i = 1; i < data.Rows.Count; i++)
+                {
+                    decimal nilai = Convert.ToDecimal(data.Rows[i]["omzet"]);
+                    if (nilai > omzetTerbesar)
+                    {
+                        omzetTerbesar = nilai;
+                        barisTerbesar = i;
+                    }
+                }
+
+                DataRow baris = data.Rows[barisTerbesar];
+                decimal omzetBaru = Convert.ToDecimal(baris["omzet"]) + selisihOmzet;
+                decimal labaBaru = Bulat(omzetBaru - Convert.ToDecimal(baris["hpp"]));
+                baris["omzet"] = omzetBaru;
+                baris["laba_kotor"] = labaBaru;
+                baris["margin_persen"] = omzetBaru == 0m ? 0m : Bulat(labaBaru / omzetBaru * 100m);
+                totalOmzet += selisihOmzet;
             }
 
             // Urutan produk terlaris omzet seperti contoh; tetap deterministik.
@@ -148,9 +207,9 @@ namespace OmniPos.Services
 
         public LaporanHasil AmbilMutasiStok(LaporanFilter filter, User pengguna)
         {
-            PastikanBolehLaporan(pengguna);
+            User aktif = PastikanBolehLaporan(pengguna);
             LaporanFilter f = Normalisasi(filter, JENIS_MUTASI_STOK);
-            int? branchId = ResolveBranch(f, pengguna);
+            int? branchId = ResolveBranch(f, aktif);
             DateTime dari = f.Dari.Date;
             DateTime sampaiAkhir = f.Sampai.Date.AddDays(1);
 
@@ -178,10 +237,10 @@ namespace OmniPos.Services
 
         public LaporanHasil AmbilRekapShift(LaporanFilter filter, User pengguna)
         {
-            PastikanBolehRekapShift(pengguna);
+            User aktif = PastikanBolehRekapShift(pengguna);
             LaporanFilter f = Normalisasi(filter, JENIS_REKAP_SHIFT);
-            int? branchId = ResolveBranch(f, pengguna);
-            int? userId = ResolveKasirRekapShift(f, pengguna);
+            int? branchId = ResolveBranch(f, aktif);
+            int? userId = ResolveKasirRekapShift(f, aktif);
             DateTime dari = f.Dari.Date;
             DateTime sampaiAkhir = f.Sampai.Date.AddDays(1);
 
@@ -191,7 +250,7 @@ namespace OmniPos.Services
 
         public LaporanHasil AmbilRekapShiftById(int shiftId, LaporanFilter filter, User pengguna)
         {
-            PastikanBolehRekapShift(pengguna);
+            User aktif = PastikanBolehRekapShift(pengguna);
 
             if (shiftId <= 0)
             {
@@ -199,8 +258,8 @@ namespace OmniPos.Services
             }
 
             LaporanFilter f = Normalisasi(filter, JENIS_REKAP_SHIFT);
-            int? branchId = ResolveBranch(f, pengguna);
-            int? userId = ResolveKasirRekapShift(f, pengguna);
+            int? branchId = ResolveBranch(f, aktif);
+            int? userId = ResolveKasirRekapShift(f, aktif);
 
             DataTable data = reportRepository.AmbilRekapShiftById(shiftId, branchId, userId);
             return BentukHasilRekapShift(f, data);
@@ -268,11 +327,38 @@ namespace OmniPos.Services
         // ---------- Dashboard (T-33) ----------
         public List<ProdukTerlaris> AmbilDashboardProdukTerlaris(LaporanFilter filter, User pengguna)
         {
-            PastikanBolehLaporan(pengguna);
+            User aktif = PastikanBolehLaporan(pengguna);
             LaporanFilter f = Normalisasi(filter, "dashboard");
-            int? branchId = ResolveBranch(f, pengguna);
+            int? branchId = ResolveBranch(f, aktif);
             string urutan = f.UrutanDashboard == "omzet" ? "omzet" : "qty";
-            return reportRepository.AmbilProdukTerlaris(f.Dari.Date, f.Sampai.Date.AddDays(1), branchId, urutan, 10);
+            List<ProdukTerlaris> hasil = reportRepository.AmbilProdukTerlaris(
+                f.Dari.Date, f.Sampai.Date.AddDays(1), branchId, urutan, 10);
+
+            // Produk berbeda dengan nama sama ditandai kode agar tidak terlihat duplikat.
+            Dictionary<string, int> jumlahNama = new Dictionary<string, int>();
+            for (int i = 0; i < hasil.Count; i++)
+            {
+                string nama = hasil[i].NamaProduk ?? "";
+                if (jumlahNama.ContainsKey(nama))
+                {
+                    jumlahNama[nama]++;
+                }
+                else
+                {
+                    jumlahNama[nama] = 1;
+                }
+            }
+
+            for (int i = 0; i < hasil.Count; i++)
+            {
+                string nama = hasil[i].NamaProduk ?? "";
+                if (jumlahNama[nama] > 1 && !string.IsNullOrEmpty(hasil[i].KodeItem))
+                {
+                    hasil[i].NamaProduk = nama + " (" + hasil[i].KodeItem + ")";
+                }
+            }
+
+            return hasil;
         }
 
         // ---------- Pilihan filter ----------
@@ -283,9 +369,15 @@ namespace OmniPos.Services
 
         public List<User> AmbilKasir(User pengguna)
         {
-            PastikanBolehLaporan(pengguna);
-            int? branchId = pengguna.Role == "super_admin" ? (int?)null : pengguna.BranchId;
+            User aktif = PastikanBolehLaporan(pengguna);
+            int? branchId = aktif.Role == "super_admin" ? (int?)null : aktif.BranchId;
             return reportRepository.AmbilKasir(branchId);
+        }
+
+        // Dipakai UI agar label filter (role/cabang) ikut state DB terbaru saat refresh.
+        public User AmbilPenggunaTerkini(User pengguna)
+        {
+            return AmbilPenggunaAktif(pengguna);
         }
 
         // Identitas toko untuk header laporan PDF (app_config).
@@ -318,42 +410,63 @@ namespace OmniPos.Services
         }
 
         // ---------- helper ----------
-        private void PastikanBolehLaporan(User pengguna)
+        // Hak akses dibaca ulang dari database setiap laporan dimuat. Sesi lama tidak boleh
+        // memakai role/cabang/status aktif yang sudah basi (Valen, penting).
+        private User AmbilPenggunaAktif(User pengguna)
         {
             if (pengguna == null)
             {
                 throw new InvalidOperationException("Pengguna tidak dikenali.");
             }
 
-            if (pengguna.Role != "super_admin" && pengguna.Role != "branch_manager")
+            User terbaru = userRepository.CariBerdasarkanId(pengguna.Id);
+            if (terbaru == null)
+            {
+                throw new InvalidOperationException("Akun pengguna tidak ditemukan. Silakan login ulang.");
+            }
+
+            if (!terbaru.IsActive)
+            {
+                throw new InvalidOperationException("Akun Anda sudah dinonaktifkan. Hubungi Super Admin.");
+            }
+
+            return terbaru;
+        }
+
+        private User PastikanBolehLaporan(User pengguna)
+        {
+            User aktif = AmbilPenggunaAktif(pengguna);
+
+            if (aktif.Role != "super_admin" && aktif.Role != "branch_manager")
             {
                 throw new InvalidOperationException("Anda tidak memiliki hak akses laporan.");
             }
 
-            if (pengguna.Role == "branch_manager" && (!pengguna.BranchId.HasValue || pengguna.BranchId.Value <= 0))
+            if (aktif.Role == "branch_manager" && (!aktif.BranchId.HasValue || aktif.BranchId.Value <= 0))
             {
                 throw new InvalidOperationException("Cabang pengguna tidak tersedia. Hubungi Super Admin.");
             }
+
+            return aktif;
         }
 
-        private void PastikanBolehRekapShift(User pengguna)
+        private User PastikanBolehRekapShift(User pengguna)
         {
-            if (pengguna == null)
-            {
-                throw new InvalidOperationException("Pengguna tidak dikenali.");
-            }
+            User aktif = AmbilPenggunaAktif(pengguna);
 
-            if (pengguna.Role != "super_admin"
-                && pengguna.Role != "branch_manager"
-                && pengguna.Role != "cashier")
+            if (aktif.Role != "super_admin"
+                && aktif.Role != "branch_manager"
+                && aktif.Role != "cashier")
             {
                 throw new InvalidOperationException("Anda tidak memiliki hak akses rekap shift.");
             }
 
-            if (pengguna.Role != "super_admin" && (!pengguna.BranchId.HasValue || pengguna.BranchId.Value <= 0))
+            if (aktif.Role != "super_admin" && (!aktif.BranchId.HasValue || aktif.BranchId.Value <= 0))
             {
                 throw new InvalidOperationException("Cabang pengguna tidak tersedia. Hubungi Super Admin.");
             }
+
+            return aktif;
         }
 
         private int? ResolveBranch(LaporanFilter filter, User pengguna)
