@@ -145,3 +145,43 @@ Scope tugas saya (owner **Valencia** = Modul 6 Laporan & Analitik): T-30, T-31, 
 - `src/OmniPos/Controls/UcLaporan.cs`
 - `src/OmniPos/Controls/UcDashboard.cs`
 - `docs/02-TASKS.md`
+
+---
+
+## Sesi 14 Des 2026 — Moreno: T-15 Pengelolaan Pelanggan (ambil alih dari Gregorius)
+
+### Keputusan
+
+1. **Owner pindah, issue sama.** Issue GitHub **#11** (`[T-15] Pengelolaan pelanggan/member`) di-reassign ke `Moreno-Hernakov`; tidak membuat issue duplikat. Owner di `docs/02-TASKS.md`, `03-CONVENTIONS.md`, `05-UI-SHELL.md`, dan tabel mockup `08` diselaraskan ke Moreno. Status tetap `⬜`.
+2. **Service/repository terpisah.** CRUD pelanggan tidak ditambahkan ke `TransactionService`. Alur: `UcPelanggan` → `PelangganService` → `PelangganRepository` → `customers`. `UcKasir` tetap memakai `PelangganRingkas` lewat `TransactionService`, tidak diubah.
+3. **Otorisasi live di service.** Role/cabang dibaca ulang dari `users`; BM/Kasir selalu memakai cabang live, SA boleh memilih cabang. `branch_id` pelanggan **tidak dapat dipindah** saat edit karena belum ada kontrak untuk pemindahan lintas cabang.
+4. **Poin.** SA/BM boleh mengubah poin; Kasir ditolak di service (bukan hanya `NumericUpDown.Enabled`), termasuk poin > 0 saat menambah pelanggan baru.
+5. **Validasi.** Nama wajib 1–100; telepon/email opsional (maks 20/100), email divalidasi hanya bila diisi; poin ≥ 0. Telepon/email kosong disimpan `NULL`.
+6. **Hapus.** Hard delete tersedia dengan konfirmasi Yes/No (default No). FK `transactions.customer_id` memakai `ON DELETE SET NULL`, jadi nota lama tetap utuh.
+7. **Locking tulis.** Transaksi `ReadCommitted`: kunci konfigurasi → baca aktor → kunci cabang → kunci akun aktor → kunci baris pelanggan → validasi ulang → commit. Pola ini mengikuti writer lain tanpa memodifikasi kelas shared.
+8. **Layout.** `UcPelanggan` statis di Designer: `SplitContainer` master-detail, `TableLayoutPanel` untuk field detail, `FlowLayoutPanel` untuk tombol. Proporsi split 50/50 dengan `Panel2MinSize = 372` agar empat tombol tidak terpotong pada 1100×700.
+
+### Uji (semua pada MariaDB sementara via `tools/inventory-tests/run.ps1`)
+
+- `-Group customer` → 4/4 PASS: `customer-read-scope-search`, `customer-validation-crud`, `customer-role-branch-authorization`, `customer-delete-linked-transaction`.
+- `-Group ui -Case customer-management-role-journey` → PASS (SA/BM/Kasir, filter nonaktif, cari telepon, batal hapus, isi form dari baris terpilih).
+- Regresi kasir `-Group raymond`: `repair-cross-branch-member`, `repair-phone-search`, `ui-cashier-shift-journey` → PASS.
+- MSBuild amd64 restore+build `src/OmniPos/OmniPos.csproj` (`-p:RuntimeIdentifier=win`) → **0 error, 0 warning**.
+- Inspeksi visual `customer-sa-page.png` pada 1100×700: seluruh field dan empat tombol terlihat; form mengikuti status baris nonaktif.
+
+### File
+
+- `src/OmniPos/Models/Pelanggan.cs`
+- `src/OmniPos/Repositories/PelangganRepository.cs`
+- `src/OmniPos/Services/PelangganService.cs`
+- `src/OmniPos/Controls/UcPelanggan.cs`, `UcPelanggan.Designer.cs`
+- `src/OmniPos/Forms/MainForm.cs` (dispatch `pelanggan`)
+- `src/OmniPos/OmniPos.csproj`
+- `tools/inventory-tests/{CustomerChecks.cs, UiChecks.cs, Program.cs, InventoryChecks.csproj, run.ps1}`
+- `docs/{02-TASKS.md, 03-CONVENTIONS.md, 05-UI-SHELL.md, 08-MOCKUP-HALAMAN.md}`
+- `docs/superpowers/specs/2026-12-14-customer-management-design.md`, `docs/superpowers/plans/2026-12-14-customer-management.md`
+
+### Catatan / blocker
+
+- Token `.omp/github-token` di checkout utama adalah akun `Moreno-Hernakov` (admin). Token dari Windows Credential Manager (`techmaju-dev`, read-only) **tidak dipakai**; skrip `get-token.sh` gagal dijalankan dari Bash omp karena CRLF, jadi update issue dilakukan lewat REST dengan file token langsung.
+- Belum dijalankan: aplikasi rilis penuh dengan login manual dan demo dosen. Karena itu T-15 tetap `⬜`.

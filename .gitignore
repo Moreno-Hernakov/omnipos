@@ -32,6 +32,8 @@ docs/superpowers/specs/*
 !docs/superpowers/plans/
 docs/superpowers/plans/*
 !docs/superpowers/plans/2026-12-11-inventory-standalone-ucs.md
+!docs/superpowers/specs/2026-12-14-customer-management-design.md
+!docs/superpowers/plans/2026-12-14-customer-management.md
 .omp/*
 !.omp/mcp.json
 

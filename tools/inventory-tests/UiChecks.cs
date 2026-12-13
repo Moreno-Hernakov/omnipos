@@ -186,6 +186,85 @@ namespace InventoryChecks
             }
         }
 
+        public static void CustomerJourney()
+        {
+            foreach (User actor in new User[] { Api.Admin(), Api.Bm1(), Api.Kasir() })
+            using (MainForm form = new MainForm())
+            using (DialogPlan dialogs = new DialogPlan())
+            {
+                form.Pengguna = actor;
+                form.Show();
+                form.Size = new Size(1100, 700);
+                Ui.Pump(100);
+                Button menu = Ui.MenuButton(form, "pelanggan");
+                Check.Benar(menu != null, "menu pelanggan tersedia untuk " + actor.Role);
+                Ui.Klik(menu);
+                Ui.Pump(100);
+                Panel content = Ui.Wajib<Panel>(form, "panelKonten");
+                Check.Sama(1, content.Controls.Count, "tepat satu halaman pelanggan aktif");
+                UcPelanggan page = content.Controls[0] as UcPelanggan;
+                Check.Benar(page != null, "menu pelanggan membuka UcPelanggan");
+                ComboBox branches = Ui.Wajib<ComboBox>(page, "comboBoxCabangPelanggan");
+                NumericUpDown points = Ui.Wajib<NumericUpDown>(page, "numericUpDownPoinPelanggan");
+                if (actor.Role == "super_admin")
+                {
+                    Check.Sama(3, branches.Items.Count, "SA memilih dari daftar cabang aktual");
+                    Check.Benar(branches.Enabled, "SA dapat memilih cabang");
+                    Check.Benar(points.Enabled, "SA dapat mengubah poin");
+
+                    Ui.Klik(Ui.Wajib<Button>(page, "buttonBaruPelanggan"));
+                    Ui.Wajib<TextBox>(page, "textBoxNamaPelanggan").Text = "Pelanggan UI";
+                    Ui.Wajib<TextBox>(page, "textBoxTeleponPelanggan").Text = "081-UI";
+                    Ui.Wajib<TextBox>(page, "textBoxEmailPelanggan").Text = "";
+                    Ui.Wajib<NumericUpDown>(page, "numericUpDownPoinPelanggan").Value = 12;
+                    Ui.Klik(Ui.Wajib<Button>(page, "buttonSimpanPelanggan"));
+                    Check.Sama(1, Db.Jumlah("SELECT COUNT(*) FROM customers WHERE nama='Pelanggan UI' AND no_telp='081-UI' AND poin=12"),
+                        "SA creates customer from page");
+
+                    Ui.Wajib<TextBox>(page, "textBoxCariPelanggan").Text = "081-UI";
+                    Ui.Pump(60);
+                    DataGridView grid = Ui.Wajib<DataGridView>(page, "dataGridViewPelanggan");
+                    Check.Benar(grid.Rows.Count == 1 && grid.Rows[0].Cells["kolomNamaPelanggan"].Value.ToString() == "Pelanggan UI",
+                        "search by phone narrows customer list");
+
+                    grid.Rows[0].Selected = true;
+                    Ui.Pump(60);
+                    Check.Sama("Pelanggan UI", Ui.Wajib<TextBox>(page, "textBoxNamaPelanggan").Text,
+                        "selecting a row fills the detail form");
+                    Check.Sama(12m, Ui.Wajib<NumericUpDown>(page, "numericUpDownPoinPelanggan").Value,
+                        "selected row carries its points");
+
+                    Ui.Wajib<TextBox>(page, "textBoxCariPelanggan").Text = "";
+                    Ui.Pump(60);
+                    dialogs.HarapTidak("Hapus Pelanggan");
+                    Ui.Klik(Ui.Wajib<Button>(page, "buttonHapusPelanggan"));
+                    Ui.Pump(80);
+                    Check.Sama(1, Db.Jumlah("SELECT COUNT(*) FROM customers WHERE nama='Pelanggan UI'"),
+                        "cancelling delete keeps the customer");
+                    Check.Benar(dialogs.SemuaTerpakai(), "delete confirmation handled");
+
+                    Db.Exec("UPDATE customers SET is_active=0 WHERE nama='Pelanggan UI'");
+                    Ui.Wajib<CheckBox>(page, "checkBoxTampilkanNonaktif").Checked = true;
+                    Ui.Pump(60);
+                    Check.Sama(1, Db.Jumlah("SELECT COUNT(*) FROM customers WHERE nama='Pelanggan UI' AND is_active=0"),
+                        "inactive fixture present");
+                    Check.Benar(Ui.Wajib<DataGridView>(page, "dataGridViewPelanggan").Rows.Count > 0,
+                        "inactive customers appear when filter enabled");
+                    Ui.SimpanGambar(form, Path.Combine(Ctx.ArtifactDir, "customer-sa-page.png"));
+                }
+                else
+                {
+                    Check.Sama(1, branches.Items.Count, actor.Role + " sees exactly own branch");
+                    Check.Benar(!branches.Enabled, actor.Role + " cannot choose a different branch");
+                    Check.Benar(points.Enabled == (actor.Role == "branch_manager"),
+                        actor.Role + " point edit follows role contract");
+                    Check.Benar(Ui.Wajib<Button>(page, "buttonSimpanPelanggan").Enabled,
+                        actor.Role + " may manage customer records");
+                    Check.Sama(1, ((Cabang)branches.SelectedItem).Id, actor.Role + " branch scope uses live branch");
+                }
+            }
+        }
+
         public static void StandaloneDispatch()
         {
             using (DialogPlan dialogs = new DialogPlan())

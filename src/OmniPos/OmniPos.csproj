@@ -98,6 +98,12 @@
     <Compile Include="Controls\UcKategori.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="Controls\UcPelanggan.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="Controls\UcPelanggan.Designer.cs">
+      <DependentUpon>UcPelanggan.cs</DependentUpon>
+    </Compile>
     <Compile Include="Controls\UcKategori.Designer.cs">
       <DependentUpon>UcKategori.cs</DependentUpon>
     </Compile>
@@ -160,6 +166,7 @@
     <Compile Include="Models\ItemKeranjang.cs" />
     <Compile Include="Models\KategoriOption.cs" />
     <Compile Include="Models\PelangganRingkas.cs" />
+    <Compile Include="Models\Pelanggan.cs" />
     <Compile Include="Models\PermintaanPelunasanHold.cs" />
     <Compile Include="Models\PermintaanTransaksi.cs" />
     <Compile Include="Models\ProdukKasir.cs" />
@@ -197,6 +204,7 @@
     <Compile Include="Repositories\ServisRepository.cs" />
     <Compile Include="Repositories\ShiftRepository.cs" />
     <Compile Include="Repositories\TransaksiRepository.cs" />
+    <Compile Include="Repositories\PelangganRepository.cs" />
     <Compile Include="Repositories\UserRepository.cs" />
     <Compile Include="Repositories\PengaturanRepository.cs" />
     <Compile Include="Services\HasilOperasi.cs" />
@@ -248,6 +256,7 @@
     <Compile Include="Services\ReportService.cs" />
     <Compile Include="Reports\Laporan.cs" />
     <Compile Include="Services\TransactionService.cs" />
+    <Compile Include="Services\PelangganService.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Reports\*.frx">

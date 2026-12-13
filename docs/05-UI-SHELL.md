@@ -49,7 +49,7 @@ Shell menampilkan sidebar, header, dan satu halaman di `panelKonten`. Tabel ini 
 | — | Beranda | `UcBeranda` | T-12 | Moreno | SA, BM, Kasir | — |
 | KASIR | Transaksi Kasir | `UcKasir` | T-21 | Raymond | SA, BM, Kasir | — |
 | KASIR | Shift Kasir | `UcShift` | T-24 | Raymond | SA, BM, Kasir | `enable_shift` |
-| KASIR | Pelanggan | `UcPelanggan` | T-15 | Gregorius | SA, BM, Kasir | — |
+| KASIR | Pelanggan | `UcPelanggan` | T-15 | Moreno | SA, BM, Kasir | — |
 | KASIR | Antrean Servis | `UcServis` | T-25 | Raymond | SA, BM, Kasir | `enable_service` |
 | MASTER DATA | Produk & Kategori | `UcMasterProduk` | T-13 | Rangga | SA, BM | — |
 | MASTER DATA | Bahan Baku | `UcBahanBaku` | T-14 | Rangga | SA, BM | `enable_fnb` |

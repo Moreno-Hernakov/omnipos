@@ -60,7 +60,7 @@ $msbuild = "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Curren
 | `src/OmniPos/Controls/UcServis*` | Raymond | — |
 | `src/OmniPos/Controls/UcLaporan*` | Valencia | — |
 | `src/OmniPos/Controls/UcDashboard*` | Valencia | — |
-| `src/OmniPos/Controls/UcPelanggan*`, `Services/PelangganService.cs` | Gregorius Priyagung | Raymond (opsional di kasir) |
+| `src/OmniPos/Controls/UcPelanggan*`, `Models/Pelanggan.cs`, `Repositories/PelangganRepository.cs`, `Services/PelangganService.cs` | Moreno | Raymond (opsional di kasir) |
 | `src/OmniPos/Controls/UcPengaturanToko*`, `UcPengaturanPengguna*` | Bagas | Moreno |
 | `src/OmniPos/Services/TransactionService.cs` | Raymond | Bagas, Moreno |
 | `src/OmniPos/Services/InventoryService.cs` | Moreno | Raymond |

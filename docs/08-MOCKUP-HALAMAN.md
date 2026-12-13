@@ -49,7 +49,7 @@ Aturan umum semua halaman:
 | §4.2 | Beranda | `UcBeranda` | T-12 | Moreno | SA, BM, Kasir |
 | §5 | Transaksi Kasir + Daftar Nota | `UcKasir` | T-21 | Raymond | SA, BM, Kasir |
 | §6 | Shift Kasir | `UcShift` | T-24 | Raymond | SA, BM, Kasir |
-| §7 | Pelanggan | `UcPelanggan` | T-15 | Gregorius | SA, BM, Kasir |
+| §7 | Pelanggan | `UcPelanggan` | T-15 | Moreno | SA, BM, Kasir |
 | §8 | Antrean Servis | `UcServis` | T-25 | Raymond | SA, BM, Kasir |
 | §9.1 | Produk & Kategori | `UcMasterProduk` | T-13 | Rangga | SA, BM |
 | §9.2 | Bahan Baku | `UcBahanBaku` | T-14 | Rangga | SA, BM |

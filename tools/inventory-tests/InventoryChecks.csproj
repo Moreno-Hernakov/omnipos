@@ -49,6 +49,7 @@
     <Compile Include="HistoryChecks.cs" />
     <Compile Include="UiChecks.cs" />
     <Compile Include="ProcessChecks.cs" />
+    <Compile Include="CustomerChecks.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
