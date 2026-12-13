@@ -184,4 +184,12 @@ Scope tugas saya (owner **Valencia** = Modul 6 Laporan & Analitik): T-30, T-31, 
 ### Catatan / blocker
 
 - Token `.omp/github-token` di checkout utama adalah akun `Moreno-Hernakov` (admin). Token dari Windows Credential Manager (`techmaju-dev`, read-only) **tidak dipakai**; skrip `get-token.sh` gagal dijalankan dari Bash omp karena CRLF, jadi update issue dilakukan lewat REST dengan file token langsung.
-- Belum dijalankan: aplikasi rilis penuh dengan login manual dan demo dosen. Karena itu T-15 tetap `⬜`.
+- Verifikasi Release dilanjutkan pada sesi integrasi di bawah; demo dosen bukan prasyarat Definition of Done teknis.
+
+### Integrasi T-15 — 14 Des 2026
+
+- [x] `bin/Release/OmniPos.exe` dijalankan terhadap DB lokal existing tanpa import ulang/seed. Login melalui form admin; halaman Pelanggan menampilkan Budi Santoso dan Siti Aminah untuk cabang aktif. Cari telepon `081234567002` menghasilkan Siti Aminah saja; field detail dan empat tombol terlihat utuh.
+- [x] Review independen menemukan identitas pelanggan lama tertinggal ketika filter menghasilkan nol baris. Reproduksi di Release: daftar kosong tetapi nama Budi masih tampil. Perbaikan `UcPelanggan.MuatDaftar` merekonsiliasi seleksi, ID, dan detail; jika ID hasil simpan tidak ada di filter, kembali ke state Baru. Pesan sukses dipasang setelah refresh agar tidak hilang saat reset form.
+- [x] Regresi UI mencakup pencarian tanpa hasil, simpan setelah filter kosong tidak menimpa pelanggan lama, ID hasil simpan di luar filter, serta nonaktifkan yang menghilangkan baris dari filter aktif.
+- Pengguna mengizinkan merge lokal ke `main` setelah verifikasi; tidak mengizinkan push. `App.config` lokal checkout utama dipertahankan, bukan bagian commit. Worktree dipertahankan karena executable Release sedang dibuka dari sana.
+- Artefak visual: `%LOCALAPPDATA%/Temp/t15-release/release-customer-page.png` dan `release-customer-search.png`. Password lokal hanya diterapkan pada config output Release yang di-ignore, bukan source.

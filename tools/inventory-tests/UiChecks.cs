@@ -251,6 +251,31 @@ namespace InventoryChecks
                     Check.Benar(Ui.Wajib<DataGridView>(page, "dataGridViewPelanggan").Rows.Count > 0,
                         "inactive customers appear when filter enabled");
                     Ui.SimpanGambar(form, Path.Combine(Ctx.ArtifactDir, "customer-sa-page.png"));
+
+                    Ui.Wajib<TextBox>(page, "textBoxCariPelanggan").Text = "NO-MATCH-T15";
+                    Ui.Pump(60);
+                    Check.Sama(0, grid.Rows.Count, "unmatched search empties grid");
+                    Check.Sama("", Ui.Wajib<TextBox>(page, "textBoxNamaPelanggan").Text,
+                        "unmatched search clears hidden customer details");
+                    Check.Benar(!Ui.Wajib<Button>(page, "buttonHapusPelanggan").Enabled &&
+                        !Ui.Wajib<Button>(page, "buttonNonaktifkanPelanggan").Enabled,
+                        "unmatched search disables existing customer actions");
+                    Ui.Wajib<TextBox>(page, "textBoxNamaPelanggan").Text = "Pelanggan Filter Baru";
+                    Ui.Klik(Ui.Wajib<Button>(page, "buttonSimpanPelanggan"));
+                    Check.Sama(1, Db.Jumlah("SELECT COUNT(*) FROM customers WHERE nama='Pelanggan Filter Baru'"),
+                        "save after empty search creates a new customer");
+                    Check.Sama(1, Db.Jumlah("SELECT COUNT(*) FROM customers WHERE nama='Pelanggan UI' AND poin=12"),
+                        "save after empty search preserves previous customer");
+                    Check.Sama("", Ui.Wajib<TextBox>(page, "textBoxNamaPelanggan").Text,
+                        "saved customer excluded by filter leaves no hidden editing identity");
+                    Ui.Wajib<CheckBox>(page, "checkBoxTampilkanNonaktif").Checked = false;
+                    Ui.Wajib<TextBox>(page, "textBoxCariPelanggan").Text = "Pelanggan Filter Baru";
+                    Ui.Klik(Ui.Wajib<Button>(page, "buttonNonaktifkanPelanggan"));
+                    Check.Sama(0, grid.Rows.Count, "deactivated customer disappears from active filter");
+                    Check.Sama("", Ui.Wajib<TextBox>(page, "textBoxNamaPelanggan").Text,
+                        "deactivation clears excluded customer details");
+                    Check.Benar(!Ui.Wajib<Button>(page, "buttonHapusPelanggan").Enabled,
+                        "deactivated hidden customer cannot be deleted through stale selection");
                 }
                 else
                 {

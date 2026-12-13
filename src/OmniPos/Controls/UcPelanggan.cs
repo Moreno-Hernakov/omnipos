@@ -100,6 +100,7 @@ namespace OmniPos.Controls
 
             sedangMemuat = true;
             dataGridViewPelanggan.Rows.Clear();
+            int indeksPilihan = -1;
             foreach (Pelanggan pelanggan in daftarPelanggan)
             {
                 int indeks = dataGridViewPelanggan.Rows.Add(
@@ -115,8 +116,17 @@ namespace OmniPos.Controls
                 }
                 if (pilihId.HasValue && pelanggan.Id == pilihId.Value)
                 {
-                    dataGridViewPelanggan.Rows[indeks].Selected = true;
+                    indeksPilihan = indeks;
                 }
+            }
+            dataGridViewPelanggan.ClearSelection();
+            if (!pilihId.HasValue && dataGridViewPelanggan.Rows.Count > 0)
+            {
+                indeksPilihan = 0;
+            }
+            if (indeksPilihan >= 0)
+            {
+                dataGridViewPelanggan.Rows[indeksPilihan].Selected = true;
             }
             sedangMemuat = false;
 
@@ -145,6 +155,10 @@ namespace OmniPos.Controls
                 {
                     IsiFormDariPelanggan(terpilih);
                 }
+            }
+            else
+            {
+                AturPelangganBaru();
             }
             AturTombol();
         }
@@ -226,10 +240,10 @@ namespace OmniPos.Controls
                 return;
             }
 
-            labelPesanPelanggan.Text = hasil.Pesan;
-            labelPesanPelanggan.ForeColor = Tema.SuksesTeks;
             pelangganTerpilihId = hasil.IdBaru;
             MuatDaftar(hasil.IdBaru);
+            labelPesanPelanggan.Text = hasil.Pesan;
+            labelPesanPelanggan.ForeColor = Tema.SuksesTeks;
         }
 
         private void buttonNonaktifkanPelanggan_Click(object sender, EventArgs e)
@@ -260,12 +274,12 @@ namespace OmniPos.Controls
 
         private void TampilkanHasil(HasilOperasi hasil)
         {
-            labelPesanPelanggan.Text = hasil.Pesan;
-            labelPesanPelanggan.ForeColor = hasil.Berhasil ? Tema.SuksesTeks : System.Drawing.Color.FromArgb(185, 28, 28);
             if (hasil.Berhasil)
             {
                 MuatDaftar(pelangganTerpilihId > 0 ? (int?)pelangganTerpilihId : null);
             }
+            labelPesanPelanggan.Text = hasil.Pesan;
+            labelPesanPelanggan.ForeColor = hasil.Berhasil ? Tema.SuksesTeks : System.Drawing.Color.FromArgb(185, 28, 28);
         }
 
         private void AturPelangganBaru()
