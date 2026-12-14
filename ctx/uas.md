@@ -198,3 +198,37 @@ Scope tugas saya (owner **Valencia** = Modul 6 Laporan & Analitik): T-30, T-31, 
 - Review independen: satu temuan penting (stale selection) diperbaiki. Concurrency hanya ditinjau statis; tidak menjalankan interleaving baru. DPI tambahan di luar screenshot Release dan 1100×700 tidak diuji. Tidak menambah scope concurrency/DPI pada merge ini.
 - Worktree T-15 dan branch dipertahankan sebagai checkout fitur; app yang berjalan sekarang berasal dari `main`.
 - Artefak visual: `%LOCALAPPDATA%/Temp/t15-release/release-customer-page.png` dan `release-customer-search.png`. Password lokal hanya diterapkan pada config output Release yang di-ignore, bukan source.
+
+## Gladi Bersih Positive Case — 14 Des 2026
+
+### Hasil dan batas bukti
+
+- [x] Build aplikasi dan harness **Release** berhasil. Awal build tertahan executable yang masih terbuka; jendela milik agent ditutup, build berikutnya berhasil. Tidak ada perubahan kode produk.
+- [x] **27/27 kasus terpilih lulus**, bukan full suite: onboarding-once-and-rollback; settings-users-and-access; collaborator-ui-journey; catalog-master-automatic-target-journey; master-recipe-restock-journey; hpp-midpoint-preview-save; customer-read-scope-search; customer-validation-crud; customer-management-role-journey; payments-and-blind-close; hold-settle-void-once; bom-original-void-ledger; service-lifecycle-and-branch; ui-cashier-shift-journey; ui-cashier-shift-pdf; ui-service-lifecycle; repair-cross-branch-member; repair-phone-search; receipt-two-widths-no-write; product-restock-ledger; material-restock-hpp-branches; opname-adjustment-and-stale; send-receive-state-ledger; cancel-restores-origin; login-restock-opname-transfer-history-e2e; date-boundaries-inclusive; reports-totals-filters-pdf.
+- [x] Probe tersambung memakai assembly Release: wizard UI empat langkah hingga Selesai → login dengan kredensial hasil wizard → pelanggan baru dari UI → shift dari UI → transaksi cash/QRIS/transfer memakai ID pelanggan baru → F&B hold/BOM → lunasi tanpa potong bahan kedua → blind close UI selisih nol → empat halaman laporan dan tombol Cetak PDF → dashboard. Bagian pembayaran/hold dalam probe tersambung memanggil service; interaksi keranjang/Bayar/preview dibuktikan terpisah oleh UI journey di matriks 27 kasus, bukan diklaim seluruhnya klik manual pada executable eksternal.
+- [x] Screenshot UI diperiksa (wizard, master/resep, pelanggan, kasir, preview, shift, servis, riwayat, dashboard). Empat PDF dari tombol UI dirender dan diperiksa: header, grid, angka, dan total tampil; qty bahan 2,50 tampil di Mutasi. Struk 58/80 mm dan preview dirender, tidak memotong saldo/menambah nota saat cetak ulang.
+- Semua aksi tulis memakai DB **terisolasi di port 33423**. DB lokal 3306 hanya dibaca. Server uji dihentikan dengan shutdown normal; server lokal tidak dihentikan. Probe sementara dihapus setelah bukti disimpan.
+- Printer yang tersedia hanya OneNote/XPS/Print to PDF/Fax; **tidak mengklaim cetak thermal fisik**. Tidak mengklaim semua kombinasi/error/concurrency diuji ulang.
+
+### Preflight DB yang saat ini dipakai app
+
+- [x] `002_product_catalog.ps1 -ConfigPath <Release config>` tanpa `-Apply`: exit 0, retail belum tertaut 0, pending 2, PLAN selesai tanpa perubahan.
+- Toko lokal `yowesben`, `is_onboarded=1`, retail aktif. **F&B, recipe/BOM, service, multi-branch, dan shift saat pemeriksaan semuanya 0.** Agar seluruh modul tampil untuk demo, operator harus mengaktifkannya lewat Profil Toko lalu logout/login. Tidak diubah otomatis oleh agent.
+- Stok retail cabang 1 tersedia (Air Mineral 112, Teh 80, Keripik 45, Cokelat 30); bahan cabang 1 dan kopi/susu/gula cabang 2 tersedia. Tidak ada shift open. Transfer pending existing id 1 dan 4 dari cabang 1 ke 2 tidak diubah.
+- Salinan DB uji dan fixture bukan pengganti gladi bersih transaksi tulis pada DB existing; klaim lulus berlaku untuk skenario dan lingkungan yang tercatat.
+
+### Urutan presentasi yang disarankan
+
+1. Sebelum presentasi: nyalakan MariaDB, gunakan config lokal yang benar, aktifkan semua feature flag yang ingin diperagakan, login ulang; pilih cabang yang punya stok dan padanan katalog transfer. Jangan import schema/seed ulang ke DB existing.
+2. Jelaskan onboarding empat langkah pada DB demo baru/salinan, bukan mereset gate DB kerja.
+3. Tunjukkan master produk/kategori → bahan baku → resep/HPP; jangan mengubah stok melalui master.
+4. Buat pelanggan, cari nama/telepon; buka shift; bayar retail (walk-in/member), preview struk; jelaskan pilihan cash/QRIS/transfer.
+5. F&B: hold meja → lunasi, tunjukkan bahan hanya berkurang sekali. Jasa: transaksi → antri → dikerjakan → selesai → diambil.
+6. Inventaris: restock → opname → transfer baru kirim dari asal/terima di tujuan → riwayat. Jangan menjadikan pending lama id 1/4 sebagai transaksi demo baru tanpa memeriksa detail.
+7. Tutup shift dengan kas fisik yang sesuai; buka Penjualan/Laba Kotor/Mutasi/Rekap Shift untuk periode hari demo, cetak PDF, lalu dashboard.
+
+### Lokasi bukti
+
+- `%LOCALAPPDATA%/Temp/omnipos-inventory-artifacts-37e3f9c8c65248f6bb7e19863cfacd47/`: `rehearsal-results.json`, screenshot UI, struk, PDF, `ui-contact-sheet.png`, `connected-pdf-proof.png`, `connected-report-0..3.png`, `connected-dashboard.png`.
+- Log `%LOCALAPPDATA%/Temp/omnipos-positive-rehearsal.log` dan `connected-rehearsal.log`.
+- Probe C# hanya test helper sementara; warning CS0649 berasal dari field helper harness yang tidak dipakai probe, bukan build produksi.
